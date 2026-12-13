@@ -49,6 +49,7 @@ class PatreonAuthService {
         const { DialogV2 } = foundry.applications.api;
 
         return DialogV2.wait({
+            classes: ["ape-dialog"],
             window: { title: game.i18n.localize("action-pack-enhanced.premium.connect-title") },
             content: `
                 <div class="ape-patreon-connect">
@@ -97,11 +98,12 @@ class PatreonAuthService {
         const { DialogV2 } = foundry.applications.api;
 
         const confirmed = await DialogV2.confirm({
+            classes: ["ape-dialog"],
             window: { title: game.i18n.localize("action-pack-enhanced.premium.disconnect-title") },
             content: `<p>${game.i18n.localize("action-pack-enhanced.premium.disconnect-content")}</p>`,
             modal: true,
             rejectClose: false,
-            yes: { label: game.i18n.localize("action-pack-enhanced.premium.disconnect") },
+            yes: { class: "ape-danger", label: game.i18n.localize("action-pack-enhanced.premium.disconnect") },
             no: { label: game.i18n.localize("action-pack-enhanced.dialog.cancel") }
         });
         if (!confirmed) return;

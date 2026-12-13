@@ -4,37 +4,16 @@ import { registerSettings } from "./settings.js";
 import { premiumGate } from "./premium/premium-gate.js";
 import { PREMIUM_CONFIG } from "./premium/premium-config.js";
 import { versionCheck } from "./version-check.js";
+import { registerAnalytics } from "./analytics.js";
+import { registerDragTargeting } from "./drag-target.js";
+import { registerTokenHighlight } from "./token-highlight.js";
+import { registerRestMasteries } from "./rest-masteries.js";
 import "./components/ape-app.js";
 
 let lastKnownActiveActor;
 let currentlyActiveActor;
 let api;
 let dataBuilder;
-
-// Helper to resolve UUID
-function fromUuid(uuid) {
-    if (!uuid || uuid === '') return null;
-    let parts = uuid.split('.');
-    
-    // Check if it's a compendium uuid
-    if (parts[0] === 'Compendium') {
-        return null; // We generally don't handle compendium UUIDs here for active actors
-    }
-
-    const [docName, docId] = parts.slice(0, 2);
-    parts = parts.slice(2);
-    const collection = CONFIG[docName]?.collection.instance;
-    if (!collection) return null;
-    let doc = collection.get(docId);
-
-    // Embedded Documents
-    while (doc && parts.length > 1) {
-        const [embeddedName, embeddedId] = parts.slice(0, 2);
-        doc = doc.getEmbeddedDocument(embeddedName, embeddedId);
-        parts = parts.slice(2);
-    }
-    return doc || null;
-}
 
 export function fudgeToActor(candidate) {
     if (candidate instanceof CONFIG.Actor.documentClass) {
@@ -88,20 +67,27 @@ Hooks.on("ready", async () => {
         $('#ape-app').addClass("is-open always-on");
     }
 
-    // Populate cached entitlements before the first render if the GM is already
-    // connected. Only a GM's connection matters - refresh() no-ops for players anyway,
-    // but skipping the call for them avoids a pointless isAuthenticated() check.
+    // Populate cached entitlements before the first render if the GM is already connected. Only a GM's connection matters - refresh() no-ops for players anyway, but skipping the call for them avoids a pointless isAuthenticated() check.
     if (game.user.isGM && premiumGate.isAuthenticated()) {
         await premiumGate.refresh();
     }
 
     updateTrayState();
 
-    // Fire-and-forget: don't delay the initial render on a network round-trip. The
-    // version badge just picks up the result on the next tray update once it resolves.
+    // Fire-and-forget: don't delay the initial render on a network round-trip. The version badge just picks up the result on the next tray update once it resolves.
     if (game.user.isGM) {
         versionCheck.check().then(() => updateTray());
     }
+});
+
+// Multi hit dice rolls (ActionPackAPI#rollHitDice) store a compact formula like "max(1, 1d6 + 2) x 3" - show that instead of the per-die expression repeated N times.
+// Done at render time so the stored roll stays a normal, valid Roll.
+Hooks.on("renderChatMessageHTML", (message, html) => {
+    const displayFormula = message.getFlag("action-pack-enhanced", "hitDiceFormula");
+    if (!displayFormula) return;
+    html.querySelectorAll(".dice-formula").forEach(el => {
+        if (el.textContent.trim() !== "???") el.textContent = displayFormula;
+    });
 });
 
 function isTrayAutoHide() {
@@ -117,7 +103,8 @@ function isTrayAlwaysOn() {
 function getActiveActors() {
     const controlled = canvas.tokens.controlled.filter(t => ["character", "npc"].includes(t.actor?.type))
     if (controlled.length) {
-        return controlled.map(token => token.actor);
+        // Several tokens can share one linked actor
+        return [...new Set(controlled.map(token => token.actor))];
     }
     if (game.user.character && game.settings.get("action-pack-enhanced", "assume-default-character")) {
         return [game.user.character];
@@ -135,10 +122,7 @@ Hooks.on("updateActor", (actor) => {
     }
 });
 
-// Re-renders a single ape-actor element in place, reading straight off the live actor
-// document. Much cheaper than updateTray(), which rebuilds sections/items for every
-// actor via the data builder - overkill for attributes (exhaustion, AC, HP) that
-// ape-actor already reads directly off `actor` rather than from precomputed actorData.
+// Re-renders a single ape-actor element in place, reading straight off the live actor document. Much cheaper than updateTray(), which rebuilds sections/items for every actor via the data builder - overkill for attributes (exhaustion, AC, HP) that ape-actor already reads directly off `actor` rather than from precomputed actorData.
 function refreshActorElement(actor) {
     const el = document.querySelector(`ape-actor[data-actor-uuid="${actor.uuid}"]`);
     if (el) el.requestUpdate();
@@ -148,11 +132,11 @@ function checkActiveEffectUpdate(effect) {
     if (getActiveActors().includes(effect.parent)) {
         refreshActorElement(effect.parent);
     }
+    // Enchantments change an item's name, rarity, etc. without updating the item itself
+    if (effect.parent?.documentName === "Item") checkItemUpdate(effect.parent);
 }
 
-// Exhaustion (and other status conditions) are tracked via ActiveEffects that dnd5e
-// syncs asynchronously after the actor's "updateActor" hook already fired, so the
-// tray needs its own refresh once that sync completes or the display lags by one change.
+// Exhaustion (and other status conditions) are tracked via ActiveEffects that dnd5e syncs asynchronously after the actor's "updateActor" hook already fired, so the tray needs its own refresh once that sync completes or the display lags by one change.
 Hooks.on("createActiveEffect", (effect) => {
     checkActiveEffectUpdate(effect);
 });
@@ -225,6 +209,9 @@ Hooks.on("init", () => {
             // scroll reset handled by app reactivity or re-render
         }
     });
+    registerAnalytics();
+    registerTokenHighlight();
+    registerRestMasteries(() => api);
 });
 
 Hooks.on('getSceneControlButtons', (controls) => {
@@ -238,7 +225,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
                 visible: true,
                 onClick: () => {
                     $('#ape-app').toggleClass("is-open");
-                    $('#ape-app .ape-skill-container').removeClass("is-open");
+                    document.querySelector('#ape-app')?.updateHighlight();
                 },
                 button: 1
             };
@@ -268,6 +255,10 @@ function updateTrayState() {
 }
 
 async function updateTray() {
+    // Tokens can be controlled while the canvas first draws, before the tray is mounted
+    const app = document.querySelector('#ape-app');
+    if (!app) return;
+
     if (!dataBuilder) dataBuilder = new ActionPackDataBuilder();
 
     const actors = getActiveActors();
@@ -279,16 +270,15 @@ async function updateTray() {
     }
 
     const iconSize = prefix(game.settings.get("action-pack-enhanced", "icon-size"), "icon");
-    const traySize = prefix(game.settings.get("action-pack-enhanced", "tray-size"), "tray");
+    const traySize = game.settings.get("action-pack-enhanced", "tray-size");
     const showSpellDots = game.settings.get("action-pack-enhanced", "show-spell-dots");
     const showSpellUses = game.settings.get("action-pack-enhanced", "show-spell-uses");
     const showWeaponMastery = game.settings.get("action-pack-enhanced", "show-weapon-mastery");
-    const staticInfo = game.settings.get("action-pack-enhanced", "static-info");
     const allAbilities = Object.entries(CONFIG.DND5E.abilities);
     const abilityColumns = [
-        allAbilities.slice(0, 3).map(([key, config]) => ({ key, label: config.label })),
-        allAbilities.slice(3, 6).map(([key, config]) => ({ key, label: config.label }))
-    ];
+        allAbilities.slice(0, 3),
+        allAbilities.slice(3, 6)
+    ].map(column => column.map(([key, config]) => ({ key, label: config.label, abbreviation: config.abbreviation ?? key })));
 
     // Resolved before touching app.data/app.globalData - if this throws for any reason,
     // we fall back to locked rather than leaving app.data set with app.globalData still
@@ -300,27 +290,24 @@ async function updateTray() {
         console.error("action-pack-enhanced | premiumGate.can() failed, defaulting to locked", e);
     }
 
-    const app = document.querySelector('#ape-app');
     // remove all the tray-* and icon-* classes
     Array.from(app.classList).forEach(c => {
         if (c.startsWith("tray-") || c.startsWith("icon-")) app.classList.remove(c);
     });
     app.classList.add(iconSize);
-    app.classList.add(traySize);
-    if (app) {
-        app.data = {
-            actors: builtData,
-        };
-        app.globalData = {
-            abilityColumns,
-            showSpellDots,
-            showSpellUses,
-            showWeaponMastery,
-            staticInfo,
-            canManage
-        };
-        // API is already set on init
-    }
+    app.classList.add(prefix(traySize, "tray"));
+    app.data = {
+        actors: builtData,
+    };
+    app.globalData = {
+        abilityColumns,
+        showSpellDots,
+        showSpellUses,
+        showWeaponMastery,
+        traySize,
+        canManage
+    };
+    // API is already set on init
 }
 
 Hooks.on("dnd5e.getItemContextOptions", (item, options) => {
@@ -339,7 +326,7 @@ Hooks.on("dnd5e.getItemContextOptions", (item, options) => {
                 name: game.i18n.localize("action-pack-enhanced.item-context.hide"),
                 icon: "<i class='fas fa-eye-slash'></i>",
                 callback: async () => {
-                    await item.setFlag("ape", "hidden", true);
+                    await item.setFlag("action-pack-enhanced", "hidden", true);
                     updateTray();
                 }
             });
@@ -347,31 +334,4 @@ Hooks.on("dnd5e.getItemContextOptions", (item, options) => {
     }
 });
 
-Hooks.on("dropCanvasData", (canvas, data, event) => {
-    if (data.type === "ActionPackItem" && data.uuid) {
-        const item = fromUuid(data.uuid);
-        if (!item) return;
-
-        const dropTarget = canvas.tokens.placeables.find(token => {
-             return (data.x >= token.x && data.x <= (token.x + token.w) &&
-                     data.y >= token.y && data.y <= (token.y + token.h));
-        });
-
-        if (dropTarget) {
-
-            // get the activities for the item
-            const activities = item.system?.activities;
-            if (!activities) return;
-            // just get the first activity from the Collection
-            const activity = activities.contents[0];
-            const count = activity.target.affects.count || 1;
-            if(count === 1) {
-                dropTarget.setTarget(true, { user: game.user, releaseOthers: true, groupSelection: true });
-            }
-        }
-
-        item.use({ event });
-        return false;
-    }
-});
-
+registerDragTargeting(() => api);

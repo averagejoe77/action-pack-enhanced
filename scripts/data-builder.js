@@ -1,4 +1,4 @@
-import { calculateUsesForItem, getItemActivationTypes } from "./utils.js";
+import { calculateUsesForItem, getItemActivationTypes, getRitualAdeptClasses, isRitualAdeptSpell } from "./utils.js";
 
 export class ActionPackDataBuilder {
     constructor() {
@@ -16,7 +16,7 @@ export class ActionPackDataBuilder {
 
     prepareActor(actor, scrollPosition) {
         const actorData = actor.system;
-        const canCastUnpreparedRituals = !!actor.itemTypes.feat.find(i => i.name === "Ritual Adept");
+        const ritualAdeptClasses = getRitualAdeptClasses(actor);
 
         // Prepare Weapon Sets
         const savedSets = actor.getFlag("action-pack-enhanced", "weaponSets") || [];
@@ -80,59 +80,70 @@ export class ActionPackDataBuilder {
                 continue;
             }
             for (const item of items) {
-                this._processItem(item, type, sections, actor, canCastUnpreparedRituals);
+                this._processItem(item, type, sections, actor, ritualAdeptClasses);
             }
         }
 
-        // Prepared spell count/limit, summed across all "prepares"-style spellcasting
-        // classes (e.g. Wizard/Cleric). Classes that just know a fixed number of spells
+        // Prepared spell count/limit, broken down per "prepares"-style spellcasting
+        // class (e.g. Wizard/Cleric). Classes that just know a fixed number of spells
         // (Sorcerer/Bard/Warlock) have no preparation.max, so they don't contribute.
-        const preparedInfo = Object.values(actor.spellcastingClasses ?? {}).reduce((acc, cls) => {
-            const prep = cls.system.spellcasting?.preparation;
+        // Use the merged `spellcasting` getter (not `system.spellcasting`) so that
+        // subclass-granted spellcasting (e.g. Eldritch Knight, Arcane Trickster) is
+        // accounted for when the base class itself has no spellcasting progression.
+        // Each class is reported separately (rather than summed) so multiclass
+        // characters can see e.g. Wizard vs. Fighter (Eldritch Knight) limits distinctly.
+        const preparedByClass = Object.values(actor.spellcastingClasses ?? {}).reduce((list, cls) => {
+            const sc = cls.spellcasting;
+            const prep = sc?.preparation;
             if (prep?.max) {
-                acc.value += prep.value ?? 0;
-                acc.max += prep.max;
+                // If the merged progression differs from the class' own, it was supplied
+                // by the subclass (e.g. Eldritch Knight) - label it with the subclass name.
+                const name = cls.system.spellcasting?.progression === sc.progression ? cls.name : (cls.subclass?.name ?? cls.name);
+                list.push({
+                    identifier: cls.identifier,
+                    name,
+                    value: prep.value ?? 0,
+                    max: prep.max
+                });
             }
-            return acc;
-        }, { value: 0, max: 0 });
-        if (preparedInfo.max > 0) {
-            sections.spell.prepared = preparedInfo;
-        }
-
-        const wm5eActive = game.modules.find(m => m.id === "wm5e") && game.modules.get("wm5e")?.active;
-        if (actor.type === "character" && wm5eActive) {
-            const weaponMaster = actor.itemTypes.feat.find(i => i.name === "Weapon Mastery" || i.name === "Weapon Master");
-            if (weaponMaster) {
-               // Determine if we should force open the section (e.g. pending selection)
-                const isPending = actor.getFlag("action-pack-enhanced", "masterySelectionPending");
-                sections.equipped.forceOpen = isPending;
-            }
+            return list;
+        }, []);
+        if (preparedByClass.length > 0) {
+            sections.spell.prepared = preparedByClass;
         }
 
         const combatant = game.combat?.combatants.find(c => c.actor === actor);
-        const needsInitiative = combatant && !combatant.initiative;
+        const needsInitiative = combatant && (combatant.initiative ?? null) === null;
 
         const spModule = game.modules.get("dnd5e-spellpoints");
         const spItem = spModule && spModule?.active ? getSpellPointsItem(actor) : null;
 
         const preparedSections = this.sortItems(this.removeEmptySections(sections));
-        const finalSections = this.addLegendaryActionUses(
-            spItem
-                ? this.addSpellPointUses(preparedSections, spItem, actorData)
-                : this.addSpellLevelUses(preparedSections, actorData),
-            actorData
-        );
+        const finalSections = spItem
+            ? this.addSpellPointUses(preparedSections, spItem, actorData)
+            : this.addSpellLevelUses(preparedSections, actorData);
 
         return {
             actor: actor,
             name: actor.name,
             sections: finalSections,
+            carried: this.sortItems(this._prepareCarried(actor)),
             needsInitiative,
             skills: CONFIG.DND5E.skills
         };
     }
 
-    _processItem(item, type, sections, actor, canCastUnpreparedRituals) {
+    // Everything the actor carries, whether or not it can be used: the Items tab lists
+    // this instead of the inventory section while managing
+    _prepareCarried(actor) {
+        const types = { weapon: ["weapon"], equipment: ["equipment"], consumable: ["consumable"], other: ["tool", "container", "loot"] };
+        return Object.fromEntries(Object.entries(types).map(([group, list]) => [group, {
+            title: `action-pack-enhanced.category.${group}`,
+            items: list.flatMap(type => actor.itemTypes[type] ?? []).map(item => ({ item, uses: calculateUsesForItem(item) }))
+        }]));
+    }
+
+    _processItem(item, type, sections, actor, ritualAdeptClasses) {
         const itemData = item.system;
         const uses = calculateUsesForItem(item);
 
@@ -154,7 +165,7 @@ export class ActionPackDataBuilder {
                     this._prepareFeat(item, itemData, uses, sections);
                     break;
                 case "spell":
-                    this._prepareSpell(item, itemData, uses, sections, canCastUnpreparedRituals);
+                    this._prepareSpell(item, itemData, uses, sections, ritualAdeptClasses);
                     break;
                 case "weapon":
                     this._prepareWeapon(item, itemData, uses, sections);
@@ -199,7 +210,7 @@ export class ActionPackDataBuilder {
         }
     }
 
-    _prepareSpell(item, itemData, uses, sections, canCastUnpreparedRituals) {
+    _prepareSpell(item, itemData, uses, sections, ritualAdeptClasses) {
 
         const mode = itemData?.method;
 
@@ -207,7 +218,7 @@ export class ActionPackDataBuilder {
             case "spell":
                 const isPrepared = itemData?.prepared === 1;
                 const isAlways = itemData?.prepared === 2;
-                const isCastableRitual = (canCastUnpreparedRituals && itemData.properties?.has("ritual"));
+                const isCastableRitual = isRitualAdeptSpell(item, ritualAdeptClasses);
                 const isDisplayableCantrip = itemData.level == 0 && this.settingShowUnpreparedCantrips;
                 const isDisplayableUnpreparedSpell = itemData.level > 0 && this.settingShowUnpreparedSpells;
                 if (isAlways || isPrepared || isCastableRitual || isDisplayableCantrip || isDisplayableUnpreparedSpell) {
@@ -347,18 +358,6 @@ export class ActionPackDataBuilder {
                 available: actorData.spells.pact.value,
                 maximum: actorData.spells.pact.max
             }
-        }
-
-        return sections;
-    }
-
-    addLegendaryActionUses(sections, actorData) {
-        const legact = actorData.resources?.legact;
-        if (sections.legendary && legact?.max) {
-            sections.legendary.uses = {
-                available: Math.max(0, legact.max - legact.spent),
-                maximum: legact.max
-            };
         }
 
         return sections;

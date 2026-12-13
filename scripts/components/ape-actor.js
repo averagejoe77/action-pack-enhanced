@@ -1,18 +1,40 @@
-import { LitElement, html, nothing } from 'lit';
-import { formatNumber, generateRaceClassDisplay } from '../utils.js';
+import { LitElement, html, svg, nothing } from 'lit';
+import { formatNumber, generateRaceClassDisplay, getActorIdentity, getWalkingSpeed } from '../utils.js';
 import './ape-section.js';
+
+const MODULE_ID = "action-pack-enhanced";
+const localize = (key) => game.i18n.localize(`${MODULE_ID}.${key}`);
+const setting = (key) => game.settings.get(MODULE_ID, key);
+
+// Which data-builder sections each tab holds
+const TAB_SECTIONS = {
+    actions: ['equipped', 'feature', 'legendary', 'lair', 'passive'],
+    spells: ['spell'],
+    items: ['inventory']
+};
 
 export class ApeActor extends LitElement {
     static properties = {
         actorData: { type: Object }, // The object returned by data-builder
         globalData: { type: Object }, // Global settings/options
         api: { type: Object },
-        _xpActionsOpen: { state: false },
-        _infoOpen: { state: false },
-        _skillsOpen: { state: false },
-        _abilitiesOpen: { state: false },
-        _conditionsOpen: { state: false }
+        tab: { type: String },
+        _hpOpen: { state: true },
+        _hpAmount: { state: true },
+        _xpOpen: { state: true },
+        _conditionsOpen: { state: true },
+        _hitDiceCounts: { state: true }, // { [classId]: number of hit dice to roll }
+        _filter: { state: true },
+        _manage: { state: true },
+        _closedGroups: { state: true } // Set of group names; they are unique across tabs
     };
+
+    constructor() {
+        super();
+        this._hpAmount = '';
+        this._filter = '';
+        this._closedGroups = new Set();
+    }
 
     createRenderRoot() { return this; }
 
@@ -22,159 +44,493 @@ export class ApeActor extends LitElement {
         }
     }
 
+    get _traySize() {
+        return this.globalData.traySize;
+    }
+
+    // Remembered separately for each tray size; a small tray starts collapsed
+    get _isCollapsed() {
+        return setting("header-collapsed")?.[this._traySize] ?? (this._traySize === 'small');
+    }
+
+    async _toggleCollapsed() {
+        const value = { ...setting("header-collapsed"), [this._traySize]: !this._isCollapsed };
+        await game.settings.set(MODULE_ID, "header-collapsed", value);
+        this.requestUpdate();
+    }
+
+    _selectTab(tab) {
+        this._filter = '';
+        this.dispatchEvent(new CustomEvent('ape-tab', { detail: tab, bubbles: true }));
+    }
+
     render() {
         if (!this.actorData) return nothing;
-        const { actor, name, sections, needsInitiative } = this.actorData;
-        const hp = actor.system.attributes.hp;
-        const ac = actor.system.attributes.ac.value;
-        const type = actor.type;
-        const isDead = hp.value <= 0 && type === "character";
-        const isInspired = actor.system.attributes.inspiration;
+        const { actor, sections } = this.actorData;
+        const canManage = this.globalData.canManage;
+        const tabs = ['actions', 'spells', 'items', 'skills', 'info'].filter(id =>
+            id === 'actions' || !TAB_SECTIONS[id] || canManage || TAB_SECTIONS[id].some(s => sections[s]));
+        const tab = tabs.includes(this.tab) ? this.tab : 'actions';
 
         return html`
-            <div class="ape-actor-header">
-                <div class="ape-actor-header-wrap">
-                    <a class="ape-actor-name" @click="${(e) => this.api.openSheet(actor)}">${name.split(' ')[0]}</a>
-                    <a class="ape-actor-inspiration ${isInspired ? 'ape-actor-inspiration-active' : ''}" title="${name} is ${isInspired ? 'inspired' : 'not inspired'}!" @mousedown="${(e) => this.api.toggleInspiration(actor, e)}">
-                        <svg width="100%" height="100%" viewBox="0 0 163 191" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:1.5;">
-                            <path class="${game.settings.get("action-pack-enhanced", "show-inspiration-animation") ? "animated" : ""}" d="M58.699,71.415l0,63.404"/>
-                            <path class="${game.settings.get("action-pack-enhanced", "show-inspiration-animation") ? "animated" : ""}" d="M78.624,71.415l0,63.404"/>
-                            <path class="${game.settings.get("action-pack-enhanced", "show-inspiration-animation") ? "animated" : ""}" d="M97.63,71.415l0,63.404"/>
-                            <path class="${game.settings.get("action-pack-enhanced", "show-inspiration-animation") ? "animated" : ""}" d="M35.88,149.717c-4.526,3.624 -16.665,18.643 -20.574,22.552c30.949,15.518 96.969,17.912 122.372,-1.233c-4.18,-4.18 -18.011,-21.744 -18.295,-22.22c-0.881,9.201 -82.394,9.898 -83.502,0.9Zm-0.489,-101.365l83.626,0.267c0,0 0.366,79.504 0.366,100.197c0,9.081 -83.502,9.982 -83.502,0.9c0,-14.9 -0.489,-101.365 -0.489,-101.365Zm83.714,16.03c0,0 29.622,-0.424 33.244,2.76c4.154,3.651 6.015,31.36 0.334,41.72c-5.681,10.36 -33.166,19.636 -33.166,19.636l-0.412,-64.116Z"/>
-                            <path id="foam" class="ape-actor-inspiration-foam ${isInspired ? 'ape-actor-inspiration-foam-active' : 'ape-actor-inspiration-foam-hidden'} ${game.settings.get("action-pack-enhanced", "show-inspiration-animation") ? "animated" : ""}" d="M26.53,76.061c0,0 -24.573,-12.245 -19.621,-37.499c4.953,-25.254 36.384,-1.701 38.194,-0.34c1.81,1.361 -8.286,-33.928 21.049,-31.887c29.336,2.041 31.382,19.982 31.478,26.19c0.095,6.207 8.138,-23.223 34.718,-8.503c17.811,9.864 8.665,25.224 5.33,29.251c-3.364,4.062 -9.328,9.305 -14.471,11.091c-4.583,1.591 -20.853,3.096 -29.719,-11.516c-1.238,-2.041 -0.932,15.302 -9.097,16.357c-3.908,0.505 -14.578,3.667 -23.477,-13.095c-10.105,33.947 -34.384,19.951 -34.384,19.951Z"/>
-                        </svg>
-                    </a>
-                    <span class="ape-actor-ac">
-                        <img class="ape-actor-ac-icon" src="/modules/action-pack-enhanced/images/ac-icon.svg">
-                        <span class="ape-actor-ac-display">${ac}</span>
-                    </span>
-                </div>
+            <header class="ape-header">
+                ${this._isCollapsed ? this._renderCompactHeader(actor) : this._renderFullHeader(actor)}
+                ${this._isDying(actor) ? this._renderDeathSaves(actor) : nothing}
+                ${this._hpOpen ? this._renderHpEditor(actor) : nothing}
+                ${this._renderLegendary(actor)}
+                ${this._renderConditions(actor)}
+            </header>
+            <nav class="ape-tabs">
+                ${tabs.map(id => html`
+                    <button type="button" class="${id === tab ? 'active' : ''}" aria-pressed="${id === tab}" @click="${() => this._selectTab(id)}">${localize(`tab.${id}`)}</button>
+                `)}
+            </nav>
+            <div class="ape-body">
+                ${tab === 'skills' ? this._renderSkills(actor)
+                    : tab === 'info' ? this._renderInfo(actor)
+                    : this._renderList(actor, sections, tab, canManage)}
             </div>
+        `;
+    }
 
-            ${this.globalData.staticInfo ? html`
-                <div class="ape-static-info">
-                    ${type === "character" ? html`
-                        <div class="ape-actor-race-class">
-                            ${this._renderRaceClass(actor)}
-                        </div>
-                    ` : nothing}
+    /* -------------------------------------------- */
+    /*  Header                                      */
+    /* -------------------------------------------- */
 
-                    ${game.settings.get("action-pack-enhanced", "show-detailed-info") ? this._renderPlayerInfo(actor) : nothing}
+    _renderName(actor) {
+        const identity = getActorIdentity(actor);
+        return html`
+            <a class="ape-name" title="${localize("ui.open-sheet")}" @click="${() => this.api.openSheet(actor)}">
+                <span class="ape-name-text">${this.actorData.name}</span>
+                ${identity ? html`<span class="ape-identity" title="${identity}">${identity}</span>` : nothing}
+            </a>
+        `;
+    }
 
-                    ${game.settings.get("action-pack-enhanced", "show-xp-info") && type === "character" ? this._renderExperience(actor) : nothing}
+    _renderCollapseToggle() {
+        const label = localize(this._isCollapsed ? "ui.expand-header" : "ui.collapse-header");
+        return html`
+            <button type="button" class="ape-icon-button" title="${label}" aria-label="${label}" aria-expanded="${!this._isCollapsed}" @click="${this._toggleCollapsed}">
+                <i class="fas ${this._isCollapsed ? 'fa-chevron-down' : 'fa-chevron-up'}"></i>
+            </button>
+        `;
+    }
 
-                    ${this._renderHpBar(actor, hp)}
+    _renderInspiration(actor) {
+        if (actor.type !== "character") return nothing;
+        const inspired = !!actor.system.attributes.inspiration;
+        const label = localize(inspired ? "ui.inspired" : "ui.not-inspired");
+        const animated = inspired && setting("show-inspiration-animation");
+        return html`
+            <button type="button" class="ape-inspiration ${inspired ? 'active' : ''} ${animated ? 'animated' : ''}"
+                    title="${label}" aria-label="${label}" aria-pressed="${inspired}"
+                    @click="${() => this.api.toggleInspiration(actor)}">
+                <svg viewBox="0 0 24 24" aria-hidden="true">${svg`<path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"></path>`}</svg>
+            </button>
+        `;
+    }
 
-                    ${this._renderRestButtons(actor)}
-                    
-                </div>
-            ` : html`
-                <div class="ape-accordion ${this._infoOpen ? 'is-open' : ''}">
-                    <h2 class="ape-accordion-header" @click="${() => this._toggleAccordion('info')}">
-                        <i class="fas fa-caret-down"></i> XP/HP/Rest
-                    </h2>
-                    <div class="ape-accordion-body">
-                        ${type === "character" ? html`
-                            <div class="ape-actor-race-class">
-                                ${this._renderRaceClass(actor)}
-                            </div>
-                        ` : nothing}
+    _renderPortrait(actor) {
+        return html`<img src="${actor.img}" alt="" @click="${() => this.api.openSheet(actor)}">`;
+    }
 
-                        ${game.settings.get("action-pack-enhanced", "show-detailed-info") ? this._renderPlayerInfo(actor) : nothing}
+    _renderCompactHeader(actor) {
+        return html`
+            <div class="ape-compact">
+                ${this._traySize !== 'small' ? html`<div class="ape-portrait">${this._renderPortrait(actor)}</div>` : nothing}
+                ${this._renderName(actor)}
+                <span class="ape-compact-ac" title="${game.i18n.localize("DND5E.ArmorClass")}"><b>${actor.system.attributes.ac.value}</b>${localize("stat.ac")}</span>
+                ${this.actorData.needsInitiative ? this._renderInitiativeButton(actor) : nothing}
+                ${this._renderCollapseToggle()}
+            </div>
+            ${this._isDying(actor) ? nothing : this._renderHp(actor)}
+        `;
+    }
 
-                        ${game.settings.get("action-pack-enhanced", "show-xp-info") ? this._renderExperience(actor) : nothing}
-
-                        ${this._renderHpBar(actor, hp)}
-
-                        ${this._renderRestButtons(actor)}
+    _renderFullHeader(actor) {
+        const [left, right] = this.globalData.abilityColumns;
+        return html`
+            <div class="ape-title">
+                ${this._renderName(actor)}
+                ${this._renderCollapseToggle()}
+            </div>
+            <div class="ape-sheet">
+                <div class="ape-abilities">${left.map(a => this._renderAbility(actor, a))}</div>
+                <div class="ape-sheet-center">
+                    <div class="ape-portrait">
+                        ${this._renderPortrait(actor)}
+                        ${this._renderInspiration(actor)}
                     </div>
+                    ${this._isDying(actor) ? nothing : this._renderHp(actor)}
                 </div>
-            `}
-
-            ${isDead && !game.settings.get("action-pack-enhanced", "show-death-saves") ? this._renderDeathSaves(actor) : nothing}
-
-            ${needsInitiative ? html`
-                <div class="ape-initiative" @click="${() => this.api.rollInitiative(actor)}">
-                    <i class="fas fa-swords ape-initiative-icon"></i>
-                    <span class="ape-initiative-text">${game.i18n.localize("action-pack-enhanced.roll-initiative")}</span>
-                </div>
-            ` : nothing}
-
-            ${this._renderConditions(actor)}
-
-            <div class="ape-accordion ${this._abilitiesOpen ? 'is-open' : ''}">
-                <h2 class="ape-accordion-header" @click="${() => this._toggleAccordion('abilities')}">
-                    <i class="fas fa-caret-down"></i> Ability Checks/Saves
-                </h2>
-                <div class="ape-accordion-body">
-                    ${this._renderAbilities(actor)}
-                </div>
+                <div class="ape-abilities">${right.map(a => this._renderAbility(actor, a))}</div>
             </div>
+            ${this._renderStats(actor)}
+        `;
+    }
 
+    _renderAbility(actor, { key, label, abbreviation }) {
+        const ability = actor.system.abilities?.[key];
+        if (!ability) return nothing;
+        const proficient = ability.proficient >= 1;
+        const save = typeof ability.save === "object" ? ability.save.value : ability.save;
+        return html`
+            <div class="ape-ability">
+                <button type="button" class="ape-ability-check" title="${label} ${localize("roll-check")} (${ability.value})" @click="${(e) => this.api.rollAbilityCheck(actor, key, e)}">
+                    <span>${abbreviation}</span>
+                    <b>${formatNumber(ability.mod)}</b>
+                </button>
+                <button type="button" class="ape-ability-save ${proficient ? 'proficient' : ''}" title="${label} ${localize("roll-save")}" @click="${(e) => this.api.rollSavingThrow(actor, key, e)}">
+                    <i class="fas fa-shield-halved"></i>${formatNumber(save)}
+                </button>
+            </div>
+        `;
+    }
 
-            ${this._renderSkills(actor)}
+    // Stands in for the plain initiative stat while the actor still has to roll for the current combat
+    _renderInitiativeButton(actor) {
+        const { init } = actor.system.attributes;
+        const label = localize("roll-initiative");
+        return html`
+            <button type="button" class="ape-initiative" title="${label}" aria-label="${label}" @click="${() => this.api.rollInitiative(actor)}">
+                <b>${formatNumber(init?.total ?? init?.mod)}</b><span>${localize("stat.init")}</span>
+            </button>
+        `;
+    }
 
-            <!-- Sections -->
-            ${this._renderSections(actor, sections)}
+    _renderStats(actor) {
+        const { ac, init, prof, spell } = actor.system.attributes;
+        const casts = Object.keys(actor.spellcastingClasses ?? {}).length > 0
+            || (actor.type === "npc" && !!actor.system.attributes.spellcasting);
+        const speed = getWalkingSpeed(actor);
+        const stats = [
+            { label: localize("stat.ac"), value: ac.value, title: game.i18n.localize("DND5E.ArmorClass") },
+            { label: localize("stat.init"), value: formatNumber(init?.total ?? init?.mod), title: game.i18n.localize("DND5E.Initiative"), button: this.actorData.needsInitiative },
+            { label: localize("stat.speed"), value: speed.value, title: speed.title },
+            { label: localize("stat.prof"), value: formatNumber(prof), title: game.i18n.localize("DND5E.ProficiencyBonus") }
+        ];
+        if (casts) stats.push({ label: localize("stat.dc"), value: spell?.dc, title: localize("stat.dc-title") });
+        return html`
+            <div class="ape-stats">
+                ${stats.map(s => s.button
+                    ? this._renderInitiativeButton(actor)
+                    : html`<div title="${s.title}"><b>${s.value}</b><span>${s.label}</span></div>`)}
+            </div>
+        `;
+    }
+
+    _isDying(actor) {
+        return actor.type === "character" && actor.system.attributes.hp.value <= 0 && !setting("show-death-saves");
+    }
+
+    _renderHp(actor) {
+        const hp = actor.system.attributes.hp;
+        const max = Math.max(1, hp.effectiveMax ?? hp.max ?? 1);
+        const percent = Math.min(100, Math.max(0, (hp.value / max) * 100));
+        const tempPercent = Math.min(100 - percent, ((hp.temp || 0) / max) * 100);
+        const state = percent > 50 ? '' : percent > 25 ? 'is-hurt' : 'is-critical';
+        return html`
+            <button type="button" class="ape-hp ${state}" title="${localize("ui.change-hp")}" aria-expanded="${!!this._hpOpen}" @click="${() => { this._hpOpen = !this._hpOpen; }}">
+                <span class="ape-hp-fill" style="width: ${percent}%"></span>
+                <span class="ape-hp-temp" style="left: ${percent}%; width: ${tempPercent}%"></span>
+                <span class="ape-hp-text"><b>${hp.value}/${max}</b>${hp.temp ? html`<span>+${hp.temp}</span>` : nothing}</span>
+            </button>
+        `;
+    }
+
+    // One amount for everything: positive heals, negative damages. Temp only takes zero or more.
+    _renderHpEditor(actor) {
+        const amount = parseInt(this._hpAmount) || 0;
+        const isDamage = this._hpAmount.trim().startsWith('-');
+        const run = async (action) => {
+            await action();
+            this._hpAmount = '';
+        };
+        const apply = () => {
+            if (amount) run(() => isDamage ? this.api.damage(actor, -amount) : this.api.heal(actor, amount));
+        };
+        // Only while the box has focus, so scrolling past it never changes the amount
+        const onWheel = (e) => {
+            if (document.activeElement !== e.currentTarget || !e.deltaY) return;
+            e.preventDefault();
+            this._hpAmount = String(amount - Math.sign(e.deltaY));
+        };
+        return html`
+            <div class="ape-hp-editor">
+                <input type="text" placeholder="0" aria-label="${localize("ui.amount")}" title="${localize("ui.amount-title")}" .value="${this._hpAmount}"
+                    @input="${(e) => { this._hpAmount = e.target.value; }}"
+                    @wheel="${onWheel}"
+                    @keydown="${(e) => { if (e.key === 'Enter') { e.preventDefault(); apply(); } }}">
+                <button type="button" class="${isDamage ? 'ape-damage' : 'ape-heal'}" ?disabled="${!amount}" @click="${apply}">${localize(isDamage ? "ui.damage" : "ui.heal")}</button>
+                <button type="button" class="ape-temp" title="${localize("ui.temp-title")}" ?disabled="${isDamage || this._hpAmount.trim() === ''}" @click="${() => run(() => this.api.updateTempHP(actor, amount))}">${localize("ui.temp")}</button>
+            </div>
+        `;
+    }
+
+    _renderDeathSaves(actor) {
+        const { failure, success } = actor.system.attributes.death;
+        const dots = (count) => [0, 1, 2].map(i => html`<span class="ape-dot ${i < count ? 'filled' : ''}"></span>`);
+        return html`
+            <div class="ape-death">
+                <div class="ape-death-counts">
+                    <span>${localize("ui.saved")}</span><span class="ape-death-saved">${dots(success)}</span>
+                    <span>${localize("ui.failed")}</span><span class="ape-death-failed">${dots(failure)}</span>
+                </div>
+                <button type="button" ?disabled="${failure >= 3 || success >= 3}" @click="${(e) => this.api.rollDeathSave(actor, e)}">${localize("ui.roll-death-save")}</button>
+                <button type="button" class="ape-button" @click="${() => { this._hpOpen = !this._hpOpen; }}">${localize("ui.heal")}</button>
+            </div>
+        `;
+    }
+
+    // In the header rather than with the actions, as resistances are spent while looking at any tab
+    _renderLegendary(actor) {
+        const { legact, legres } = actor.system.resources ?? {};
+        const pools = [
+            { key: "legact", pool: legact, label: localize("ui.legendary-actions") },
+            { key: "legres", pool: legres, label: localize("ui.legendary-resistances") }
+        ].filter(({ pool }) => pool?.max > 0);
+        if (!pools.length) return nothing;
+        return html`
+            <div class="ape-legendary">
+                ${pools.map(({ key, pool, label }) => {
+                    const left = Math.min(pool.max, Math.max(0, pool.max - pool.spent));
+                    return html`
+                        <div class="ape-${key} ${left ? '' : 'is-spent'}" role="group" aria-label="${label}: ${left}/${pool.max}">
+                            <span class="ape-legendary-label">${label}</span>
+                            <span class="ape-pips">
+                                ${Array.from({ length: pool.max }, (_, i) => html`
+                                    <button type="button" class="ape-pip ${i < left ? 'filled' : ''}"
+                                        title="${localize(i < left ? "ui.legendary-spend" : "ui.legendary-regain")}"
+                                        aria-label="${label} ${i + 1}" aria-pressed="${i < left}"
+                                        @click="${() => this.api.adjustLegendary(actor, key, i)}"></button>
+                                `)}
+                            </span>
+                        </div>
+                    `;
+                })}
+            </div>
+        `;
+    }
+
+    _renderConditions(actor) {
+        const conditions = Object.entries(CONFIG.DND5E.conditionTypes)
+            .filter(([id, c]) => !c.pseudo && id !== 'exhaustion')
+            .map(([id, c]) => ({ id, label: game.i18n.localize(c.name), img: c.img, active: actor.statuses.has(id) }));
+        const exhaustion = actor.system.attributes.exhaustion ?? 0;
+        const exhaustionLabel = game.i18n.localize(CONFIG.DND5E.conditionTypes.exhaustion?.name ?? "Exhaustion");
+        const chip = (label, onClick) => html`
+            <button type="button" class="ape-chip" title="${localize("ui.remove-condition")}" @click="${onClick}">${label} <span aria-hidden="true">×</span></button>
+        `;
+        return html`
+            <div class="ape-conditions">
+                ${actor.statuses.has("concentrating") ? chip(localize("ui.concentrating"), () => this.api.endConcentration(actor)) : nothing}
+                ${conditions.filter(c => c.active).map(c => chip(c.label, () => this.api.toggleCondition(actor, c.id)))}
+                ${exhaustion ? chip(`${exhaustionLabel} ${exhaustion}`, () => this.api.updateExhaustion(actor, exhaustion - 1)) : nothing}
+                <button type="button" class="ape-add-condition" aria-expanded="${!!this._conditionsOpen}" @click="${() => { this._conditionsOpen = !this._conditionsOpen; }}">
+                    ${this._conditionsOpen ? localize("ui.done") : `+ ${localize("ui.condition")}`}
+                </button>
+            </div>
+            ${this._conditionsOpen ? html`
+                <div class="ape-condition-picker">
+                    ${conditions.map(c => html`
+                        <button type="button" class="${c.active ? 'active' : ''}" aria-pressed="${c.active}" title="${c.label}" @click="${() => this.api.toggleCondition(actor, c.id)}">
+                            <img src="${c.img}" alt=""><span>${c.label}</span>
+                        </button>
+                    `)}
+                </div>
+                ${actor.system.attributes.exhaustion !== undefined ? html`
+                    <div class="ape-exhaustion">
+                        <span>${exhaustionLabel}</span>
+                        ${[1, 2, 3, 4, 5, 6].map(level => html`
+                            <button type="button" class="${level <= exhaustion ? 'active' : ''}" aria-pressed="${level <= exhaustion}"
+                                @click="${() => this.api.updateExhaustion(actor, level === exhaustion ? level - 1 : level)}">${level}</button>
+                        `)}
+                    </div>
+                ` : nothing}
+            ` : nothing}
+        `;
+    }
+
+    /* -------------------------------------------- */
+    /*  Tabs                                        */
+    /* -------------------------------------------- */
+
+    _setGroups(names, isOpen) {
+        const closed = new Set(this._closedGroups);
+        for (const name of names) isOpen ? closed.delete(name) : closed.add(name);
+        this._closedGroups = closed;
+    }
+
+    // Collapses every group on the tab, or expands them once all are collapsed
+    _renderCollapseAll(sections, filter) {
+        const names = sections.flatMap(s => Object.entries(s.groups ?? {}))
+            .filter(([, group]) => group.items?.length || group.uses?.maximum)
+            .map(([name]) => name);
+        if (!names.length) return nothing;
+        const isOpen = names.some(name => !this._closedGroups.has(name));
+        const label = localize(isOpen ? "ui.collapse-all" : "ui.expand-all");
+        return html`
+            <button type="button" class="ape-button ape-collapse-all" title="${label}" aria-label="${label}" ?disabled="${!!filter}"
+                    @click="${() => this._setGroups(names, !isOpen)}">
+                <i class="fas ${isOpen ? 'fa-angles-up' : 'fa-angles-down'}"></i>
+            </button>
+        `;
+    }
+
+    _renderList(actor, sections, tab, canManage) {
+        const manage = canManage && !!this._manage;
+        if (manage && tab === 'items') sections = { inventory: { groups: this.actorData.carried } };
+        const ids = TAB_SECTIONS[tab].filter(id => sections[id]);
+        const category = tab === 'spells' ? 'spell' : 'inventory';
+        const filter = this._filter.trim().toLowerCase();
+        const { showSpellDots, showSpellUses, showWeaponMastery } = this.globalData;
+        return html`
+            <div class="ape-toolbar">
+                <input type="search" placeholder="${localize("ui.filter")}" aria-label="${localize("ui.filter")}" .value="${this._filter}" @input="${(e) => { this._filter = e.target.value; }}">
+                ${this._renderCollapseAll(ids.map(id => sections[id]), filter)}
+                ${canManage ? html`
+                    <button type="button" class="ape-button ${manage ? 'active' : ''}" aria-pressed="${manage}" @click="${() => { this._manage = !manage; }}">${localize(manage ? "ui.done" : "ui.manage")}</button>
+                ` : nothing}
+            </div>
+            ${manage && tab !== 'actions' ? html`
+                <button type="button" class="ape-add-item" title="${localize(category === 'spell' ? "manage.add-spell-title" : "manage.add-item-title")}" @click="${() => this.api.addItemFromCompendium(actor, category)}">
+                    + ${localize(category === 'spell' ? "ui.add-spell" : "ui.add-item")}
+                </button>
+            ` : nothing}
+            ${manage && tab === 'items' ? this._renderAttunement(actor) : nothing}
+            ${tab === 'spells' ? this._renderSpellInfo(actor, sections.spell?.prepared) : nothing}
+            ${ids.map(id => html`
+                <ape-section
+                    class="ape-section"
+                    .title="${tab === 'actions' ? sections[id].title : ''}"
+                    .uses="${sections[id].uses}"
+                    .items="${sections[id].items}"
+                    .weaponSets="${sections[id].weaponSets}"
+                    .groups="${sections[id].groups}"
+                    .sectionId="${id}"
+                    .closedGroups="${this._closedGroups}"
+                    @ape-group-toggle="${(e) => this._setGroups([e.detail], this._closedGroups.has(e.detail))}"
+                    .filter="${filter}"
+                    .api="${this.api}"
+                    .actor="${actor}"
+                    .showSpellDots="${showSpellDots}"
+                    .showSpellUses="${showSpellUses}"
+                    .showWeaponMastery="${showWeaponMastery}"
+                    .traySize="${this._traySize}"
+                    .manage="${manage}">
+                </ape-section>
+            `)}
+        `;
+    }
+
+    _renderAttunement(actor) {
+        const { value, max } = actor.system.attributes.attunement ?? {};
+        if (!max) return nothing;
+        return html`<div class="ape-spell-info"><span>${game.i18n.localize("DND5E.Attuned")} <b>${value} / ${max}</b></span></div>`;
+    }
+
+    _renderSpellInfo(actor, prepared) {
+        const attack = actor.system.attributes.spell?.attack;
+        return html`
+            <div class="ape-spell-info">
+                ${attack !== undefined ? html`<span>${localize("ui.spell-attack")} <b>${formatNumber(attack)}</b></span>` : nothing}
+                ${(prepared ?? []).map(p => html`
+                    <span title="${game.i18n.format(`${MODULE_ID}.manage.prepared-count-title`, { class: p.name })}">
+                        ${prepared.length > 1 ? p.name : localize("manage.prepared-title")} <b>${p.value} / ${p.max}</b>
+                    </span>
+                `)}
+            </div>
+        `;
+    }
+
+    _renderSkills(actor) {
+        const config = this.actorData.skills;
+        return html`
+            <div class="ape-skills">
+                ${Object.entries(actor.system.skills ?? {}).filter(([key]) => config[key]).map(([key, skill]) => {
+                    const level = { 0.5: 'half', 1: 'proficient', 2: 'expert' }[skill.proficient] ?? '';
+                    return html`
+                        <button type="button" class="ape-skill ${level}" title="${config[key].label} (${skill.ability}). ${localize("ui.passive")} ${skill.passive}"
+                                @click="${(e) => this.api.rollSkill(actor, key, e)}"
+                                @contextmenu="${(e) => { e.preventDefault(); this.api.rollSkill(actor, key, e, true); }}">
+                            <span class="ape-skill-dot"></span>
+                            <span class="ape-skill-name">${config[key].label}</span>
+                            <b>${formatNumber(skill.total)}</b>
+                            <span class="ape-skill-passive">${skill.passive}</span>
+                        </button>
+                    `;
+                })}
+            </div>
+        `;
+    }
+
+    _renderInfo(actor) {
+        const isCharacter = actor.type === "character";
+        return html`
+            <div class="ape-rests">
+                <button type="button" class="ape-button" @click="${() => this.api.shortRest(actor)}"><i class="fas fa-utensils"></i> ${localize("ui.short-rest")}</button>
+                <button type="button" class="ape-button" @click="${() => this.api.longRest(actor)}"><i class="fas fa-campground"></i> ${localize("ui.long-rest")}</button>
+            </div>
+            ${this._renderHitDice(actor)}
+            ${isCharacter && setting("show-xp-info") ? this._renderExperience(actor) : nothing}
+            ${isCharacter ? html`<div class="ape-race-class" .innerHTML="${generateRaceClassDisplay(actor)}"></div>` : nothing}
+            ${setting("show-detailed-info") ? this._renderDetails(actor) : nothing}
+        `;
+    }
+
+    _renderHitDice(actor) {
+        const classes = Array.from(actor.system.attributes.hd?.classes ?? [])
+            .sort((a, b) => parseInt(b.system.hd.denomination.slice(1)) - parseInt(a.system.hd.denomination.slice(1)));
+        if (actor.type !== "character" || classes.length === 0) return nothing;
+        return html`
+            <div class="ape-hit-dice">
+                <h3 class="ape-section-title">${game.i18n.localize("DND5E.HitDice")}</h3>
+                ${classes.map(cls => {
+                    const { value, max, denomination } = cls.system.hd;
+                    const count = Math.clamp(this._hitDiceCounts?.[cls.id] ?? 1, Math.min(1, value), value);
+                    const setCount = (n) => {
+                        this._hitDiceCounts = { ...this._hitDiceCounts, [cls.id]: Math.clamp(n, 1, Math.max(1, value)) };
+                    };
+                    return html`
+                        <div class="ape-hit-dice-row">
+                            <span>${cls.name} <b>${value}/${max}</b></span>
+                            <button type="button" class="ape-button" aria-label="-1" ?disabled="${count <= 1}" @click="${() => setCount(count - 1)}">−</button>
+                            <button type="button" class="ape-button" aria-label="+1" ?disabled="${count >= value}" @click="${() => setCount(count + 1)}">+</button>
+                            <button type="button" class="ape-button"
+                                title="${game.i18n.localize("DND5E.HitDiceRoll")}: ${cls.name} (${count}${denomination})"
+                                ?disabled="${!value}"
+                                @click="${() => this.api.rollHitDice(actor, cls, count)}">
+                                <i class="fas fa-dice-d20"></i> ${count}${denomination}
+                            </button>
+                        </div>
+                    `;
+                })}
+            </div>
         `;
     }
 
     _renderExperience(actor) {
-        const details = actor.system.details;
-        const percent = details.xp.pct;
-        const maxXP = details.xp.max;
-        const minXP = details.xp.min;
-        const currentXP = details.xp.value;
+        const { value, min, max, pct } = actor.system.details.xp;
+        const change = (delta) => this.api.updateXP(actor, Math.clamp(value + delta, min ?? 0, max));
+        const steps = [1, 10, 100, 1000];
         return html`
-            <div class="ape-actor-xp bar-group">
-                <div class="bar-label">
-                    <span>XP</span>
-                    <span class="ape-actor-xp-info">
-                        <span class="ape-actor-xp-current" @click="${this._toggleXpActions}">${currentXP}</span>
-                        <span class="ape-actor-xp-separator"> / </span>
-                        <span class="ape-actor-xp-max">${maxXP}</span>
-                    </span>
-                </div>
-                <div class="bar-track ape-actor-xp-bar"><div class="bar-fill xp-fill" style="width: ${percent}%"></div></div>
-                <div class="ape-actor-xp-actions ${this._xpActionsOpen ? 'active' : 'inactive'}">
-                    <button class="ape-actor-xp-close" @click="${this._toggleXpActions}">close</button>
-                    <p>Choose an amount to add to or subtract from ${actor.name}'s XP</p>
-                    <div class="ape-actor-xp-increment">
-                        <button class="ape-actor-xp-button" ?disabled="${currentXP >= maxXP}" @click="${() => this.api.updateXP(actor, currentXP + 1)}">+1</button>
-                        <button class="ape-actor-xp-button" ?disabled="${currentXP >= maxXP}" @click="${() => this.api.updateXP(actor, currentXP + 10)}">+10</button>
-                        <button class="ape-actor-xp-button" ?disabled="${currentXP >= maxXP}" @click="${() => this.api.updateXP(actor, currentXP + 100)}">+100</button>
-                        <button class="ape-actor-xp-button" ?disabled="${currentXP >= maxXP}" @click="${() => this.api.updateXP(actor, currentXP + 1000)}">+1000</button>
+            <div class="ape-xp">
+                <button type="button" class="ape-xp-label" title="${localize("ui.change-xp")}" aria-expanded="${!!this._xpOpen}" @click="${() => { this._xpOpen = !this._xpOpen; }}">
+                    <span>${localize("ui.experience")}</span><b>${value} / ${max}</b>
+                </button>
+                <div class="ape-xp-track"><div style="width: ${pct}%"></div></div>
+                ${this._xpOpen ? html`
+                    <div class="ape-xp-steps">
+                        ${steps.map(n => html`<button type="button" class="ape-button" ?disabled="${value >= max}" @click="${() => change(n)}">+${n}</button>`)}
+                        ${steps.map(n => html`<button type="button" class="ape-button" ?disabled="${value <= min}" @click="${() => change(-n)}">−${n}</button>`)}
                     </div>
-                    <div class="ape-actor-xp-decrement">
-                        <button class="ape-actor-xp-button" ?disabled="${currentXP <= minXP}" @click="${() => this.api.updateXP(actor, currentXP - 1)}">-1</button>
-                        <button class="ape-actor-xp-button" ?disabled="${currentXP <= minXP}" @click="${() => this.api.updateXP(actor, currentXP - 10)}">-10</button>
-                        <button class="ape-actor-xp-button" ?disabled="${currentXP <= minXP}" @click="${() => this.api.updateXP(actor, currentXP - 100)}">-100</button>
-                        <button class="ape-actor-xp-button" ?disabled="${currentXP <= minXP}" @click="${() => this.api.updateXP(actor, currentXP - 1000)}">-1000</button>
-                    </div>
-                    <div class="ape-actor-xp-max">
-                        <button class="ape-actor-xp-button" ?disabled="${currentXP >= maxXP}" @click="${() => this.api.updateXP(actor, maxXP)}">Max</button>
-                    </div>
-                </div>
+                    <button type="button" class="ape-button" ?disabled="${value >= max}" @click="${() => this.api.updateXP(actor, max)}">${localize("ui.next-level")}</button>
+                ` : nothing}
             </div>
         `;
     }
 
-    _toggleXpActions() {
-        this._xpActionsOpen = !this._xpActionsOpen;
-        this.requestUpdate();
-    }
-
-    _toggleAccordion(section) {
-        this[`_${section}Open`] = !this[`_${section}Open`];
-        this.requestUpdate();
-    }
-
-    _renderRaceClass(actor) {
-        const htmlString = generateRaceClassDisplay(actor);
-        return html`<div style="display:contents" .innerHTML="${htmlString}"></div>`;
-    }
-
-    _renderPlayerInfo(actor) {
+    _renderDetails(actor) {
         const traits = actor.system.traits ?? {};
         const senses = actor.system.attributes?.senses ?? {};
 
@@ -189,13 +545,15 @@ export class ApeActor extends LitElement {
         const senseUnits = senses.units ?? "ft";
         const senseLabels = Object.entries(senses.ranges ?? {})
             .filter(([, range]) => range > 0)
-            .map(([key, range]) => `${CONFIG.DND5E.senses[key] ?? key}: ${range}${senseUnits}`);
+            .map(([key, range]) => `${CONFIG.DND5E.senses[key]?.label ?? CONFIG.DND5E.senses[key] ?? key}: ${range}${senseUnits}`);
 
         const movement = actor.system.attributes?.movement ?? {};
         const moveUnits = movement.units ?? "ft";
         const speedLabels = Object.entries(CONFIG.DND5E.movementTypes)
             .filter(([key, config]) => !config.hidden && (movement[key] || key === "walk"))
             .map(([key, config]) => {
+                // dnd5e 5.x labels walking speed just "Speed", which the heading already says
+                if (key === "walk") return `${movement.walk ?? 0}${moveUnits}`;
                 const label = (key === "fly" && movement.hover)
                     ? game.i18n.format("DND5E.MOVEMENT.HoverSpeed", { speed: config.label })
                     : config.label;
@@ -209,303 +567,31 @@ export class ApeActor extends LitElement {
             const baseItem = item.system.type?.baseItem;
             if (baseItem && !weaponsByBaseType.has(baseItem)) weaponsByBaseType.set(baseItem, item);
         }
-
-        const masteryLabels = Array.from(traits.weaponProf?.mastery?.value ?? [])
-            .map(key => {
-                const weaponName = dnd5e.documents.Trait.keyLabel(key, { trait: "weapon" });
-                const masteryKey = weaponsByBaseType.get(key)?.system.mastery;
-                const masteryName = masteryKey
-                    ? game.i18n.localize(CONFIG.DND5E.weaponMasteries[masteryKey]?.label ?? masteryKey)
-                    : null;
-                return masteryName ? `${weaponName}: ${masteryName}` : weaponName;
-            });
-
-        const playerinfo = [
-            { trait: "speed", icon: "fas fa-person-running", label: "Speed", values: speedLabels },
-            { trait: "dr", icon: "fas fa-shield-halved", label: "Damage Resistances", values: resolveTrait("dr", "dr") },
-            { trait: "di", icon: "fas fa-shield-alt", label: "Damage Immunities", values: resolveTrait("di", "di") },
-            { trait: "dv", icon: "fas fa-heart-crack", label: "Damage Vulnerabilities", values: resolveTrait("dv", "dv") },
-            { trait: "ci", icon: "fas fa-slash", label: "Condition Immunities", values: resolveTrait("ci", "ci") },
-            { trait: "languages", icon: "fas fa-flag", label: "Languages", values: resolveTrait("languages", "languages") },
-            { trait: "armor", icon: "fas fa-shield", label: "Armor Proficiencies", values: resolveTrait("armorProf", "armor") },
-            { trait: "weapon", icon: "fas fa-swords", label: "Weapon Proficiencies", values: resolveTrait("weaponProf", "weapon") },
-            { trait: "senses", icon: "fas fa-eye", label: "Senses", values: senseLabels },
-            { trait: "mastery", icon: "fas fa-award", label: "Weapon Masteries", values: masteryLabels }
-        ];
-
-        return html`
-            <div class="ape-actor-player-info">
-                ${playerinfo.map((info) => {
-                    if (info.values.length === 0) return nothing;
-                    return html`
-                        <div class="ape-actor-player-info-row">
-                            <span class="ape-actor-player-info-label">
-                                ${info.icon ? html`<i class="${info.icon}"></i>` : nothing}
-                                ${info.label}
-                            </span>
-                            <div class="ape-actor-player-info-values">
-                                ${info.values.map(val => html`<span class="ape-actor-player-info-value ${info.trait}">${val}</span>`)}
-                            </div>
-                        </div>
-                    `;
-                })}
-            </div>
-        `;
-    }
-
-    _renderHpBar(actor, hp) {
-        const percent = Math.min(100, Math.max(0, (hp.value / hp.max) * 100));
-        return html`
-            <div class="ape-actor-hp-wrapper hp-container">
-                <div class="hp-main">
-                    <div class="bar-label">
-                        <span style="color:#34d399;">HP</span>
-                        <span class="ape-actor-hp-text" style="color:#f8fafc;">
-                            <span class="ape-actor-hp-display" @click="${this._toggleHpInput}">
-                                <span class="ape-actor-hp-value">${hp.value}</span>
-                                <span class="ape-actor-hp-separator"> / </span>
-                                <span class="ape-actor-hp-max">${hp.max}</span>
-                            </span>
-                            <input type="text" class="ape-actor-hp-input" value="${hp.value}" 
-                                style="display:none"
-                                @blur="${this._finishHpEdit}"
-                                @keydown="${this._hpInputKey}"
-                                @change="${(e) => this.api.updateHP(actor, parseInt(e.target.value))}">
-                        </span>
-                    </div>
-                    <div class="bar-track ape-actor-hp"><div class="bar-fill hp-fill" style="width: ${percent}%"></div></div>
-                </div>
-                <div class="ape-actor-temp hp-temp">
-                    <span class="ape-actor-temp-display hp-temp-val" @click="${this._toggleTempInput}">${hp.temp || 0}</span>
-                    <input type="text" class="ape-actor-temp-input hp-temp-val" value="${hp.temp || 0}" 
-                            style="display:none; width: 100%; text-align: center; background: transparent; border: none; color: inherit; font-family: inherit;padding:0;line-height:1;height:fit-content"
-                            @blur="${this._finishTempEdit}"
-                            @keydown="${this._hpInputKey}"
-                            @change="${(e) => this.api.updateTempHP(actor, parseInt(e.target.value))}">
-                    <span class="hp-temp-lbl">Temp</span>
-                </div>
-            </div>
-        `;
-    }
-
-    _renderExhaustion(actor) {
-        const exhaustion = actor.system.attributes.exhaustion;
-        return html`
-            <p>Exhaustion Level</p>
-            <div class="ape-actor-exhaustion">
-                ${Array.from({ length: 6 }).map((_, i) => html`
-                    <span class="ape-exhaustion-dot ${i + 1 <= exhaustion ? 'filled' : ''}" title="${game.i18n.localize(`DND5E.Exhaustion${i + 1}`)}" @click="${() => this.api.updateExhaustion(actor, i + 1)}">
-                        ${i + 1}
-                    </span>
-                `)}
-            </div>
-        `;
-    }
-
-    _renderConditions(actor) {
-        const conditions = Object.entries(CONFIG.DND5E.conditionTypes)
-            .filter(([id, c]) => !c.pseudo && id !== 'exhaustion');
-
-        return html`
-            <div class="ape-accordion ${this._conditionsOpen ? 'is-open' : ''}">
-                <h2 class="ape-accordion-header" @click="${() => this._toggleAccordion('conditions')}">
-                    <i class="fas fa-caret-down"></i> Conditions
-                </h2>
-                <div class="ape-accordion-body">
-                    <div class="ape-conditions">
-                        ${conditions.map(([id, c]) => {
-                            const active = actor.statuses.has(id);
-                            const label = game.i18n.localize(c.name);
-                            return html`
-                                <span class="ape-condition-chip ${active ? 'active' : ''}"
-                                    title="${label}"
-                                    @click="${() => this.api.toggleCondition(actor, id)}">
-                                    <img class="ape-condition-icon" src="${c.img}">
-                                    <span class="ape-condition-label">${label}</span>
-                                </span>
-                            `;
-                        })}
-                    </div>
-                    ${this._renderExhaustion(actor)}
-                </div>
-            </div>
-        `;
-    }
-
-    _renderRestButtons(actor) {
-        return html`
-            <div class="ape-actor-rest-buttons rest-row">
-                <button class="btn ape-actor-rest-button" @click="${() => this.api.shortRest(actor)}"><i class="fa-solid fa-utensils"></i> Short Rest</button>
-                <button class="btn ape-actor-rest-button" @click="${() => this.api.longRest(actor)}"><i class="fa-solid fa-campground"></i> Long Rest</button>
-            </div>
-        `;
-    }
-
-    _toggleHpInput(e) {
-        const display = e.currentTarget;
-        const input = display.nextElementSibling;
-        display.style.display = 'none';
-        input.style.display = 'inline-block';
-        input.focus();
-        input.select();
-    }
-
-    _finishHpEdit(e) {
-        const input = e.currentTarget;
-        const display = input.previousElementSibling;
-        input.style.display = 'none';
-        display.style.display = '';
-    }
-
-    _toggleTempInput(e) {
-        const display = e.currentTarget;
-        const input = display.nextElementSibling;
-        display.style.display = 'none';
-        input.style.display = 'inline-block';
-        input.focus();
-        input.select();
-    }
-
-    _finishTempEdit(e) {
-        // Same logic, different structure? Temp display has input next to it
-        const input = e.currentTarget;
-        const display = input.previousElementSibling;
-        input.style.display = 'none';
-        display.style.display = '';
-    }
-
-    _hpInputKey(e) {
-        if (e.key === 'Enter') e.currentTarget.blur();
-    }
-
-    _renderAbilities(actor) {
-        const columns = this.globalData.abilityColumns;
-        return html`
-            <div class="ape-abilities">
-                ${columns.map(col => html`
-                    <div class="flex-col">
-                        <span class="ape-ability">
-                            <span class="ape-ability-label">&nbsp;</span>
-                            <span class="ape-ability-hdr">check</span>
-                            <span class="ape-ability-hdr">save</span>
-                        </span>
-                        ${col.map(c => {
-                            const details = actor.system.abilities[c.key];
-                            return html`
-                                <span class="ape-ability">
-                                    <span class="ape-ability-label ${details.proficient === 1 ? 'proficient' : ''}">${c.key}<br>${details.value}</span>
-                                    <a class="fas fa-dice-d20 ape-ability-check" 
-                                        title="${c.label} check"
-                                        @click="${(e) => this.api.rollAbilityCheck(actor, c.key, e)}">
-                                        <span class="ape-ability-text">${formatNumber(details.mod)}</span>
-                                    </a>
-                                    <a class="fas fa-dice-d20 ape-ability-save" 
-                                        title="${c.label} saving throw"
-                                        @click="${(e) => this.api.rollSavingThrow(actor, c.key, e)}">
-                                        <span class="ape-ability-text">${formatNumber(details.save.value)}</span>
-                                    </a>
-                                </span>
-                            `;
-                        })}
-                    </div>
-                `)}
-            </div>
-        `;
-    }
-
-    _renderSkills(actor) {
-        const skillsObj = this.actorData.skills;
-        const actorSkills = actor.system.skills;
-
-        return html`
-            <div class="ape-accordion ape-skill-container ${this._skillsOpen ? 'is-open' : ''}">
-                <h2 class="ape-accordion-header ape-skill-header" @click="${() => this._toggleAccordion('skills')}">
-                    <i class="fas fa-caret-down"></i> Skills
-                </h2>
-                <div class="ape-accordion-body ape-skills">
-                    ${Object.keys(actorSkills).map(key => {
-                        const skill = actorSkills[key];
-                        const config = skillsObj[key];
-                        if (!config) return nothing;
-
-                        let iconClass = 'far fa-circle';
-                        if (skill.proficient === 0.5) iconClass = 'fas fa-adjust';
-                        else if (skill.proficient === 1) iconClass = 'fas fa-check';
-                        else if (skill.proficient === 2) iconClass = 'fas fa-star';
-
-                        return html`
-                            <div class="ape-skill-row flexrow ${skill.proficient === 1 ? 'proficient' : skill.proficient === 2 ? 'expert' : ''}"
-                                @click="${(e) => this.api.rollSkill(actor, key, e)}"
-                                @contextmenu="${(e) => this.api.rollSkill(actor, key, e, true)}">
-                                <span class="ape-skill-icon ${iconClass}"></span>
-                                <span class="ape-skill-ability">${skill.ability}</span>
-                                <span class="ape-skill-label">${config.label}</span>
-                                <span class="ape-skill-bonus">${formatNumber(skill.total)}</span>
-                                <span class="ape-skill-passive">(${skill.passive})</span>
-                            </div>
-                        `;
-                    })}
-                </div>
-            </div>
-        `;
-    }
-
-    _renderDeathSaves(actor) {
-        const deathFails = actor.system.attributes.death.failure;
-        const deathSaves = actor.system.attributes.death.success;
-
-        // Helper to render dots
-        const renderDots = (count, filledClass, icon) => {
-            return Array.from({ length: 3 }).map((_, i) => html`
-                <span class="ape-death-dot ${i < count ? 'filled' : ''}">
-                    ${i < count ? html`<span class="fas ${icon}"></span>` : nothing}
-                </span>
-            `);
-        };
-
-        const canRoll = deathFails < 3 && deathSaves < 3;
-
-        return html`
-            <div class="ape-death-saving">
-                <span class="ape-death-throws failed">
-                    ${renderDots(deathFails, 'failed', 'fa-skull-crossbones')}
-                </span>
-                <span class="ape-death-icon" 
-                    style="${canRoll ? 'cursor:pointer' : 'cursor:default'}"
-                    @mousedown="${canRoll ? (e) => this.api.rollDeathSave(actor, e) : null}"></span>
-                <span class="ape-death-throws saved">
-                    ${renderDots(deathSaves, 'saved', 'fa-check')}
-                </span>
-            </div>
-        `;
-    }
-
-    _renderSections(actor, sections) {
-        // Sections: equipped, feature, legendary, lair, spell, inventory, passive
-        const list = ['equipped', 'feature', 'legendary', 'lair', 'spell', 'inventory', 'passive'];
-        return list.map(id => {
-            const data = sections[id];
-            if (!data) return nothing;
-            return html`
-                <ape-section 
-                    class="ape-category"
-                    .title="${data.title}"
-                    .uses="${data.uses}"
-                    .prepared="${data.prepared}"
-                    .items="${data.items}"
-                    .weaponSets="${data.weaponSets}"
-                    .groups="${data.groups}"
-                    .sectionId="${id}"
-                    .api="${this.api}"
-                    .actor="${actor}"
-                    .showSpellDots="${this.globalData.showSpellDots}"
-                    .showSpellUses="${this.globalData.showSpellUses}"
-                    .showWeaponMastery="${this.globalData.showWeaponMastery}"
-                    .canManage="${this.globalData.canManage}"
-                    .forceOpen="${data.forceOpen}">
-                </ape-section>
-            `;
+        const masteryLabels = Array.from(traits.weaponProf?.mastery?.value ?? []).map(key => {
+            const weaponName = dnd5e.documents.Trait.keyLabel(key, { trait: "weapon" });
+            const masteryKey = weaponsByBaseType.get(key)?.system.mastery;
+            if (!masteryKey) return weaponName;
+            return `${weaponName}: ${game.i18n.localize(CONFIG.DND5E.weaponMasteries[masteryKey]?.label ?? masteryKey)}`;
         });
+
+        const rows = [
+            ["speed", speedLabels],
+            ["resistances", resolveTrait("dr", "dr")],
+            ["immunities", resolveTrait("di", "di")],
+            ["vulnerabilities", resolveTrait("dv", "dv")],
+            ["condition-immunities", resolveTrait("ci", "ci")],
+            ["senses", senseLabels],
+            ["languages", resolveTrait("languages", "languages")],
+            ["armor", resolveTrait("armorProf", "armor")],
+            ["weapons", resolveTrait("weaponProf", "weapon")],
+            ["masteries", masteryLabels]
+        ].filter(([, values]) => values.length);
+
+        return html`
+            <dl class="ape-details">
+                ${rows.map(([key, values]) => html`<div><dt>${localize(`info.${key}`)}</dt><dd>${values.join(', ')}</dd></div>`)}
+            </dl>
+        `;
     }
 }
 customElements.define('ape-actor', ApeActor);

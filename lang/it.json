@@ -5,7 +5,7 @@
         "roll-initiative": "Tira iniziativa!",
         "roll-check": "prova di caratteristica",
         "roll-save": "tiro salvezza",
-        "drag-to-target": "Trascina sul bersaglio",
+        "drag-to-target": "Trascina su un token per bersagliarlo",
         "action-type": {
             "action": "Azione",
             "bonus": "Azione Bonus",
@@ -48,7 +48,9 @@
             "legendary": "L",
             "legendary-title": "Azione leggendaria",
             "unprepared": "N",
-            "unprepared-title": "Incantesimo non preparato"
+            "unprepared-title": "Incantesimo non preparato",
+            "unequipped": "Equipaggia",
+            "unequipped-title": "Non equipaggiato"
         },
         "masteries": {
             "cleave": "Doppio Fendente",
@@ -61,6 +63,8 @@
             "vex": "Vessazione"
         },
         "category": {
+            "legendary": "Azioni leggendarie",
+            "lair": "Azioni di tana",
             "equipped": "Equipaggiato",
             "inventory": "Inventario",
             "feature": "Capacità",
@@ -91,6 +95,8 @@
             "toggle-skills-hint": "La posizione dell'elenco delle abilità può essere selezionata nelle impostazioni del modulo. Usando un elenco comprimibile, se il pannello è già aperto questo comando mostrerà o nasconderà le abilità; se il pannello non è aperto, verrà aperto con le abilità visibili. Quando l'elenco delle abilità è posizionato in basso, questo tasto scorrerà la vista per mostrarlo."
         },
         "settings": {
+            "usage-telemetry": "Condividi dati di utilizzo anonimi",
+            "usage-telemetry-hint": "Invia un segnale anonimo (un id generato casualmente insieme alle versioni del modulo, di Foundry e del sistema di gioco, e alla lingua del client) per permettere allo sviluppatore di sapere quante partite usano attivamente Action Pack Enhanced. Non vengono inviate informazioni sull'account, contenuti del mondo o dati dei giocatori. Solo il client del GM principale invia i dati; i giocatori non sono coinvolti. Deseleziona per disattivare.",
             "tray-display": "Modalità visualizzazione APE",
             "tray-display-auto": "Automatica",
             "tray-display-toggle": "Manuale",
@@ -141,9 +147,25 @@
             "show": "Mostra nel pannello APE",
             "hide": "Nascondi dal pannello APE"
         },
+        "mastery-dialog": {
+            "not-carried": "Non trasportata",
+            "title": "Maestrie delle armi",
+            "hint": "Scegli le armi di cui usare la maestria fino al prossimo riposo lungo.",
+            "update": "Aggiorna"
+        },
+        "targeting": {
+            "pick-one": "Clicca una creatura per bersagliarla.",
+            "pick-several": "Clicca le creature per aggiungerle o rimuoverle.",
+            "targets": "Bersagli",
+            "use": "Usa",
+            "use-without": "Usa senza bersaglio",
+            "needs-higher-slot": "Per più bersagli serve uno slot superiore"
+        },
         "warning": {
             "item-not-found": "Impossibile trovare l'oggetto selezionato.",
-            "premium-locked": "La gestione di incantesimi e inventario richiede un abbonamento Patreon attivo."
+            "premium-locked": "La gestione di incantesimi e inventario richiede un abbonamento Patreon attivo.",
+            "attunement-max-reached": "{name} è già in sintonia con il numero massimo di oggetti ({max}).",
+            "prepared-max-reached": "{class} ha già il numero massimo di incantesimi preparati ({max})."
         },
         "dialog": {
             "delete-item-title": "Elimina oggetto",
@@ -157,8 +179,9 @@
             "quantity-title": "Quantità",
             "prepared-title": "Preparato",
             "unprepared-toggle-title": "Non preparato (clicca per preparare)",
+            "ritual-adept-toggle-title": "Non preparato, ma lanciabile come rituale grazie a Adepto dei Rituali (clicca per preparare)",
             "delete-item-title": "Elimina oggetto",
-            "prepared-count-title": "Incantesimi preparati / massimo preparabile"
+            "prepared-count-title": "{class}: incantesimi preparati / massimo preparabile"
         },
         "premium": {
             "connect": "Connetti Patreon",
@@ -175,8 +198,136 @@
             "supporter-tier": "Sostenitore {tier}",
             "table-unlocked": "Gestione incantesimi/inventario sbloccata dal GM"
         },
+        "browser": {
+            "add-spells": "Aggiungi incantesimi: {name}",
+            "add-items": "Aggiungi oggetti: {name}",
+            "search": "Cerca per nome",
+            "sort": "Ordina per",
+            "sort-level": "Livello",
+            "sort-name": "Nome",
+            "sort-price": "Prezzo",
+            "sort-rarity": "Rarità",
+            "count": "{count} trovati",
+            "clear": "Rimuovi filtri",
+            "loading": "Caricamento dei compendi...",
+            "failed": "Impossibile caricare i compendi. I dettagli sono nella console (F12).",
+            "empty": "Nessun risultato. Prova a rimuovere un filtro.",
+            "class": "Classe",
+            "cantrip": "Trucchetto",
+            "only": "Mostra solo",
+            "castable": "Livello lanciabile",
+            "castable-title": "Trucchetti e incantesimi di un livello per cui il personaggio ha slot",
+            "not-known": "Non ancora conosciuti",
+            "casting-time": "Tempo di lancio",
+            "longer": "Più lungo",
+            "type": "Tipo",
+            "magical": "Magici",
+            "no-attunement": "Senza sintonia",
+            "no-rarity": "Nessuna rarità",
+            "rules": "Regole",
+            "source": "Fonte",
+            "add": "Aggiungi",
+            "have": "Ne hai {count}",
+            "known": "Conosciuto",
+            "known-title": "Già conosciuto. Clicca per aggiungerne un'altra copia",
+            "materials": "Materiali",
+            "version": "Versione da",
+            "enchantments": "Incantamenti",
+            "enchantments-title": "Magia da applicare a un oggetto comune, come un'arma dell'avvertimento",
+            "enchantment": "Incantamento",
+            "enchant": "Scegli oggetto",
+            "enchant-title": "Scegli un oggetto da trasformare",
+            "enchant-owned": "Usa un oggetto che possiedi",
+            "enchant-new": "O aggiungine uno nuovo",
+            "enchant-choose": "Scegli un oggetto qui sopra",
+            "enchant-none": "Va applicato a un oggetto comune, ma non ce n'è uno adatto da scegliere.",
+            "add-as-is": "Aggiungilo così com'è",
+            "make": "Crea {name}",
+            "enchanted": "{name} ora ha: {item}",
+            "open-sheet": "Apri scheda"
+        },
         "version": {
             "update-available": "Aggiornamento disponibile: v{version}"
+        },
+        "tab": {
+            "actions": "Azioni",
+            "spells": "Magie",
+            "items": "Oggetti",
+            "skills": "Abilità",
+            "info": "Info"
+        },
+        "stat": {
+            "ac": "CA",
+            "init": "Iniz",
+            "speed": "Vel",
+            "prof": "Comp",
+            "dc": "CD",
+            "dc-title": "CD tiro salvezza degli incantesimi"
+        },
+        "tag": {
+            "bonus": "Bonus",
+            "reaction": "Reazione",
+            "ritual": "Rituale",
+            "concentration": "Conc."
+        },
+        "info": {
+            "speed": "Velocità",
+            "resistances": "Resistenze ai danni",
+            "immunities": "Immunità ai danni",
+            "vulnerabilities": "Vulnerabilità ai danni",
+            "condition-immunities": "Immunità alle condizioni",
+            "senses": "Sensi",
+            "languages": "Linguaggi",
+            "armor": "Competenze nelle armature",
+            "weapons": "Competenze nelle armi",
+            "masteries": "Maestrie nelle armi"
+        },
+        "ui": {
+            "open-sheet": "Apri la scheda del personaggio",
+            "previous-token": "Precedente: {name}",
+            "next-token": "Successivo: {name}",
+            "expand-header": "Mostra intestazione completa",
+            "collapse-header": "Riduci intestazione",
+            "expand-all": "Espandi tutto",
+            "collapse-all": "Comprimi tutto",
+            "inspired": "Ispirato",
+            "not-inspired": "Non ispirato",
+            "change-hp": "Modifica punti ferita",
+            "amount": "Quantità",
+            "amount-title": "Positivo cura, negativo infligge danni. Clicca qui e scorri per cambiare la quantità.",
+            "damage": "Danni",
+            "heal": "Cura",
+            "temp": "Temp",
+            "temp-title": "Imposta punti ferita temporanei",
+            "saved": "Riusciti",
+            "failed": "Falliti",
+            "roll-death-save": "Tira salvezza contro morte",
+            "condition": "Condizione",
+            "concentrating": "In concentrazione",
+            "remove-condition": "Clicca per rimuovere",
+            "done": "Fatto",
+            "filter": "Filtra",
+            "manage": "Gestisci",
+            "add-spell": "Aggiungi incantesimo",
+            "add-item": "Aggiungi oggetto",
+            "prepare": "Prepara",
+            "spell-attack": "Attacco",
+            "passive": "Passiva",
+            "short-rest": "Riposo breve",
+            "long-rest": "Riposo lungo",
+            "experience": "Esperienza",
+            "change-xp": "Modifica esperienza",
+            "next-level": "Imposta al prossimo livello",
+            "use-item": "Usa {item}",
+            "choose-activity": "Clic destro per scegliere come usarlo",
+            "spell-slot": "Slot incantesimo {number}",
+            "legendary-actions": "Azioni leggendarie",
+            "legendary-resistances": "Resistenze leggendarie",
+            "legendary-spend": "Clic per spendere",
+            "legendary-regain": "Clic per recuperare",
+            "spell-point-cost": "{cost} PI",
+            "to-hit": "{bonus} al tiro",
+            "save-dc": "CD {dc} {ability}"
         }
     }
 }

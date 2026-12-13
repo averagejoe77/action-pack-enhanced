@@ -109,17 +109,28 @@ export function registerSettings(callbacks) {
         }
     );
 
+    // Header collapsed state by tray size, e.g. { small: false }. A size that has never been
+    // toggled uses its default: collapsed when small, expanded otherwise.
     game.settings.register(
         "action-pack-enhanced",
-        "static-info",
+        "header-collapsed",
         {
-            name: "action-pack-enhanced.settings.static-info",
-            hint: "action-pack-enhanced.settings.static-info-hint",
             scope: "client",
-            config: true,
-            default: false,
-            type: Boolean,
-            onChange: () => updateTray()
+            config: false,
+            default: {},
+            type: Object
+        }
+    );
+
+    // Books whose version the compendium browser shows first, most recently chosen first
+    game.settings.register(
+        "action-pack-enhanced",
+        "browser-sources",
+        {
+            scope: "client",
+            config: false,
+            default: [],
+            type: Array
         }
     );
 
@@ -776,6 +787,31 @@ export function registerSettings(callbacks) {
         }
     );
 
+    game.settings.register(
+        "action-pack-enhanced",
+        "usageTelemetry",
+        {
+            name: "action-pack-enhanced.settings.usage-telemetry",
+            hint: "action-pack-enhanced.settings.usage-telemetry-hint",
+            scope: "world",
+            config: true,
+            default: true,
+            type: Boolean
+        }
+    );
+
+    // Stable anonymous id for this world, used only by usage telemetry.
+    game.settings.register(
+        "action-pack-enhanced",
+        "instanceId",
+        {
+            scope: "world",
+            config: false,
+            default: "",
+            type: String
+        }
+    );
+
     game.keybindings.register("action-pack-enhanced", "toggle-tray", {
         name: "action-pack-enhanced.keybindings.toggle-tray",
         editable: [
@@ -784,7 +820,6 @@ export function registerSettings(callbacks) {
         onDown: (ctx) => {
             if (!isTrayAlwaysOn()) {
                 $('#ape-app').toggleClass("is-open");
-                $('#ape-app .ape-skill-container').removeClass("is-open");
             }
         }
     });

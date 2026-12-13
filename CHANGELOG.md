@@ -2,6 +2,55 @@
 
 All notable changes to Action Pack Enhanced are documented in this file.
 
+## [2.0.0] - 2026-12-13
+## Updated
+- **New tray design**: The whole tray has been redesigned
+  - The header is laid out like a character sheet, with the portrait in the middle and abilities, saves, hit points, AC, initiative, speed, proficiency bonus and spell save DC around it
+  - The header can be collapsed. It starts collapsed on a small tray, and each tray size remembers your choice
+  - Actions, Spells, Items, Skills and Info are now tabs, and lists can be filtered by name
+  - Collapse or expand every group on a tab with the button next to the filter
+  - Items show their attack bonus, save DC, damage and range under the name (medium and large trays)
+  - Click the hit point bar to apply damage, healing or temporary hit points. Positive amounts heal and negative amounts damage; type the amount, or click the box and automatically increase or decrease the amount with the scrollwheel
+  - When it is time to roll initiative, the initiative number in the header lights up; click it to roll
+  - Creatures with legendary actions or legendary resistances show what they have left in the header. Click one to spend it, and click again to regain it
+  - Active conditions are listed in the header, where they can be added and removed
+  - When more than a single token is selected on the map, you can cycle between them with the arrows at the top of the tray. The token currently selected token is highlighted on the map with a thinker, brighter selected indicator
+  - Patreon supporters: The crazy clutter and icon nightmare has been addressed. Clicking the new Manage button switched the APE interface into a it's new and improved edit mode. The buttons to add, remove, adjust quantity and prepare spells now appear after clicking the Manage button and entering edit mode
+  - Patreon supporters: Finally, actual inventory management has arrrived. While in edit mode, the Items tab lists everything the character carries, including things without uses, with buttons to equip and attune shoid an item need to be attuned too
+
+## Addded
+- **New compendium browser** (Patreon supporters): I had lots of people ask me about the compendium browser and how bad it was to use. Well, I decided it was time to do something about it. So I worked out a brand new compendium browser that is specific to APE. It carries a layout and design that matches the new look of APE, and adds features and functionality that the built in browser was just lacking
+  - When picking an item in the browser, it can now be equipped and attuned to right in the browser 
+  - When adding items that come from DMG templated items (i.e. Weapon of Warning, Armor +1, +2, +3, etc), you can choose from your inventory items or add a new item, and those templates will be applied automatically when you add the item to your inventory. No more dragging and dropping effects from one item to another
+  - Spells now start filtered to the character's own class (I didn't test with multiclass casters, if you notice issues let me know)
+  - Everything is filtered to the rules edition the world uses
+  - Filter with one click by class, level, casting time, school, ritual, concentration, item type, rarity, attunement and source
+  - See what the character already has, read descriptions, and add several things without having to reopen the browser after each item
+  - Items and spells that appear in more than one source book are only listed once. Open the item to choose which source book you want to add it from; going forward that source will be used a the default selection for adding newer items
+  - Containers bring their contents
+
+## Fixed
+- **Fixed drag to target**
+  - No more tiny grab handle! Now when you want to drag an item to a target, the whole item can be dragged
+  - Better target identification: the token you are about to target is now outlined in a bolder token indicator 
+  - Works with any item, not only those set to affect exactly one creature
+  - Drop something that can hit several creatures, like Magic Missile or Scorching Ray, and then click the creatures to target. There is no need to target them beforehand
+  - Drop any item on an empty part of the map to choose its target from there
+  - Hidden tokens are no longer picked, and the smallest token is picked where they overlap
+  - Missing a token no longer uses the item right away
+
+- **Changed**: Items are used when you release the mouse on their icon rather than when you press it, so that icons can be dragged
+- **Removed**: The "static info" setting, which the collapsible header replaces
+- **Fixed**: Attacks with a later use of their own, like the bonus action damage of Witch Bolt, now ask which one you want. With Midi-QOL on Foundry v13 only the attack could be used
+- **Added**: Right-click an item's icon to choose between everything it can do
+- **Changed**: The weapon mastery, delete and Patreon windows match the new tray design
+- **Changed**: Weapon masteries no longer need the Automated Masteries 5e (wm5e) module. After any long rest you can change them, whether it was taken from the tray or the character sheet, or run by the GM. When the GM runs it, the character's player is asked if they are connected, and the GM if not. The "Show weapon masteries" setting works on its own
+- **Fixed**: A long rest from the tray erased the chosen weapon masteries when wm5e was not active
+- **Fixed**: Items with more than one kind of attack listed the damage of all of them added together
+- **Fixed**: The tray kept asking for initiative when the result was 0
+- **Fixed**: Hiding an item from its context menu on the character sheet did not work
+- **Added anonymous usage data**: The primary GM's client sends an anonymous ping so I can see how many games actively use the module. No account, world, or player data is sent. Uncheck "Share anonymous usage data" in the module settings to opt out.
+
 ## [1.4.2] - 2026-07-23
 - **Added custom tracking badges**: Added my own tracking badges becasue third party badges kept failing.
 - **Added Ability Check/Save Proficiency**: Abilities that you are proficient in are no labled in green text in the Ability Check/Save section.
