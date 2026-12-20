@@ -2,6 +2,9 @@
 
 All notable changes to Action Pack Enhanced are documented in this file.
 
+## [2.0.1] - 2026-12-20
+- **Fixed**: The compendium browser did not load when an enabled compendium had items saved in an older dnd5e data format
+
 ## [2.0.0] - 2026-12-13
 ## Updated
 - **New tray design**: The whole tray has been redesigned
