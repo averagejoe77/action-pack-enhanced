@@ -44,6 +44,14 @@ function describeDamage(damage) {
     return formula ? [formula, types.join("/")].filter(Boolean).join(" ") : "";
 }
 
+// Index data is not migrated, so items from older compendiums can still have { fin: true, lgt: false }
+// where current ones have ["fin"]
+function readProperties(properties) {
+    if (!properties) return new Set();
+    if (typeof properties[Symbol.iterator] === "function") return new Set(properties);
+    return new Set(Object.keys(properties).filter(key => properties[key]));
+}
+
 // Turns a raw compendium index entry into what the browser filters on and shows
 function toEntry(index) {
     const sys = index.system ?? {};
@@ -54,7 +62,7 @@ function toEntry(index) {
         type: index.type,
         search: normalize(index.name),
         identifier: sys.identifier || dnd5e.utils.formatIdentifier(index.name),
-        properties: new Set(sys.properties ?? []),
+        properties: readProperties(sys.properties),
         source: sys.source?.value || sys.source?.custom || "",
         rules: sys.source?.rules || "",
         isWorld: index.uuid.startsWith("Compendium.world.")
