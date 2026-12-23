@@ -76,7 +76,10 @@ Hooks.on("ready", async () => {
 
     // Fire-and-forget: don't delay the initial render on a network round-trip. The version badge just picks up the result on the next tray update once it resolves.
     if (game.user.isGM) {
-        versionCheck.check().then(() => updateTray());
+        versionCheck.check().then(() => {
+            updateTray();
+            versionCheck.announce();
+        });
     }
 });
 

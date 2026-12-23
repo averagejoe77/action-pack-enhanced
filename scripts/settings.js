@@ -122,6 +122,18 @@ export function registerSettings(callbacks) {
         }
     );
 
+    // The last new version the GMs were told about in chat
+    game.settings.register(
+        "action-pack-enhanced",
+        "announced-version",
+        {
+            scope: "world",
+            config: false,
+            default: "",
+            type: String
+        }
+    );
+
     // Books whose version the compendium browser shows first, most recently chosen first
     game.settings.register(
         "action-pack-enhanced",

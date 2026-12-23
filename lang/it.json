@@ -247,7 +247,10 @@
             "open-sheet": "Apri scheda"
         },
         "version": {
-            "update-available": "Aggiornamento disponibile: v{version}"
+            "update-available": "Aggiornamento disponibile: v{version}",
+            "update-title": "Aggiornamento disponibile",
+            "update-hint": "Aggiorna il modulo dalla schermata di configurazione di Foundry.",
+            "whats-new": "Scopri le novità"
         },
         "tab": {
             "actions": "Azioni",
@@ -281,6 +284,13 @@
             "armor": "Competenze nelle armature",
             "weapons": "Competenze nelle armi",
             "masteries": "Maestrie nelle armi"
+        },
+        "currency": {
+            "title": "Borsa",
+            "total-title": "Valore totale in monete d'oro",
+            "consolidate": "Raggruppa le monete",
+            "consolidate-title": "Cambia il rame in argento, e l'argento e l'electrum in oro",
+            "coin-title": "{name}. Clicca qui, poi scorri o usa le frecce per cambiare di 1. Scrivi un numero per impostarlo, oppure +5 o -5 per aggiungere o togliere."
         },
         "ui": {
             "open-sheet": "Apri la scheda del personaggio",

@@ -60,15 +60,7 @@ export class ActionPackDataBuilder {
             lair: { items: [], title: "action-pack-enhanced.category.lair" },
             spell: {
                 title: "action-pack-enhanced.category.spell",
-                groups: {
-                    innate: { items: [], title: "action-pack-enhanced.category.innate" },
-                    atwill: { items: [], title: "action-pack-enhanced.category.atwill" },
-                    pact: { items: [], title: "action-pack-enhanced.category.pact" },
-                    ...[...Array(10).keys()].reduce((prev, cur) => {
-                        prev[`spell${cur}`] = { items: [], title: `action-pack-enhanced.category.spell${cur}`, cost: 0 }
-                        return prev;
-                    }, {})
-                }
+                groups: this._spellGroups()
             },
             passive: { items: [], title: "action-pack-enhanced.category.passive" }
         };
@@ -118,16 +110,23 @@ export class ActionPackDataBuilder {
         const spModule = game.modules.get("dnd5e-spellpoints");
         const spItem = spModule && spModule?.active ? getSpellPointsItem(actor) : null;
 
-        const preparedSections = this.sortItems(this.removeEmptySections(sections));
-        const finalSections = spItem
-            ? this.addSpellPointUses(preparedSections, spItem, actorData)
-            : this.addSpellLevelUses(preparedSections, actorData);
+        const addUses = (list) => spItem
+            ? this.addSpellPointUses(list, spItem, actorData)
+            : this.addSpellLevelUses(list, actorData);
+        const finalSections = addUses(this.sortItems(this.removeEmptySections(sections)));
+
+        const allSpells = this._prepareAllSpells(actor);
+        if (allSpells) {
+            allSpells.prepared = sections.spell.prepared;
+            addUses(this.sortItems({ spell: allSpells }));
+        }
 
         return {
             actor: actor,
             name: actor.name,
             sections: finalSections,
             carried: this.sortItems(this._prepareCarried(actor)),
+            allSpells,
             needsInitiative,
             skills: CONFIG.DND5E.skills
         };
@@ -141,6 +140,32 @@ export class ActionPackDataBuilder {
             title: `action-pack-enhanced.category.${group}`,
             items: list.flatMap(type => actor.itemTypes[type] ?? []).map(item => ({ item, uses: calculateUsesForItem(item) }))
         }]));
+    }
+
+    _spellGroups() {
+        return {
+            innate: { items: [], title: "action-pack-enhanced.category.innate" },
+            atwill: { items: [], title: "action-pack-enhanced.category.atwill" },
+            pact: { items: [], title: "action-pack-enhanced.category.pact" },
+            ...[...Array(10).keys()].reduce((prev, cur) => {
+                prev[`spell${cur}`] = { items: [], title: `action-pack-enhanced.category.spell${cur}`, cost: 0 }
+                return prev;
+            }, {})
+        };
+    }
+
+    // Every spell the actor has, prepared or not: the Spells tab lists this instead of the
+    // spell section while managing, so that unprepared spells can be prepared
+    _prepareAllSpells(actor) {
+        const spells = actor.itemTypes.spell ?? [];
+        if (!spells.length || !actor.system.spells) return null;
+        const groups = this._spellGroups();
+        for (const item of spells) {
+            const { method, level } = item.system;
+            const group = ["innate", "atwill", "pact"].includes(method) ? method : `spell${level}`;
+            groups[group]?.items.push({ item, uses: calculateUsesForItem(item) });
+        }
+        return { title: "action-pack-enhanced.category.spell", groups };
     }
 
     _processItem(item, type, sections, actor, ritualAdeptClasses) {

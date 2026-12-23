@@ -2,6 +2,10 @@
 
 All notable changes to Action Pack Enhanced are documented in this file.
 
+## [2.1.0] - 2026-12-20
+- **Added**: GMs get a chat message when a new version of APE is available. It is sent once for each new version
+- **Fixed**: The Spells tab only listed prepared spells while managing, so there was no way to prepare the others. It now lists every spell the character has (Patreon supporters)
+
 ## [2.0.1] - 2026-12-20
 - **Fixed**: The compendium browser did not load when an enabled compendium had items saved in an older dnd5e data format
 

@@ -118,7 +118,7 @@ function ee(e) {
 	}
 	return "";
 }
-function _(e) {
+function te(e) {
 	let t = {}, n = e.itemTypes.race, r = e.itemTypes.class, i = e.itemTypes.subclass, a = e.system.details.level;
 	if (r.length === i.length) {
 		let e = {
@@ -160,7 +160,7 @@ function _(e) {
 	}
 	return o + `<span class="ape-actor-class-icons">${s.join("")}</span>`;
 }
-var te = (e) => {
+var _ = (e) => {
 	let t = e.system, n = t.consume;
 	if (n && n.target) return ne(e.actor, n);
 	let r = t.uses;
@@ -288,25 +288,7 @@ var oe = class {
 			},
 			spell: {
 				title: "action-pack-enhanced.category.spell",
-				groups: {
-					innate: {
-						items: [],
-						title: "action-pack-enhanced.category.innate"
-					},
-					atwill: {
-						items: [],
-						title: "action-pack-enhanced.category.atwill"
-					},
-					pact: {
-						items: [],
-						title: "action-pack-enhanced.category.pact"
-					},
-					...[...Array(10).keys()].reduce((e, t) => (e[`spell${t}`] = {
-						items: [],
-						title: `action-pack-enhanced.category.spell${t}`,
-						cost: 0
-					}, e), {})
-				}
+				groups: this._spellGroups()
 			},
 			passive: {
 				items: [],
@@ -337,12 +319,13 @@ var oe = class {
 			return e;
 		}, []);
 		l.length > 0 && (o.spell.prepared = l);
-		let u = game.combat?.combatants.find((t) => t.actor === e), d = u && (u.initiative ?? null) === null, f = game.modules.get("dnd5e-spellpoints"), p = f && f?.active ? getSpellPointsItem(e) : null, m = this.sortItems(this.removeEmptySections(o)), h = p ? this.addSpellPointUses(m, p, n) : this.addSpellLevelUses(m, n);
-		return {
+		let u = game.combat?.combatants.find((t) => t.actor === e), d = u && (u.initiative ?? null) === null, f = game.modules.get("dnd5e-spellpoints"), p = f && f?.active ? getSpellPointsItem(e) : null, m = (e) => p ? this.addSpellPointUses(e, p, n) : this.addSpellLevelUses(e, n), h = m(this.sortItems(this.removeEmptySections(o))), g = this._prepareAllSpells(e);
+		return g && (g.prepared = o.spell.prepared, m(this.sortItems({ spell: g }))), {
 			actor: e,
 			name: e.name,
 			sections: h,
 			carried: this.sortItems(this._prepareCarried(e)),
+			allSpells: g,
 			needsInitiative: d,
 			skills: CONFIG.DND5E.skills
 		};
@@ -361,12 +344,53 @@ var oe = class {
 			title: `action-pack-enhanced.category.${t}`,
 			items: n.flatMap((t) => e.itemTypes[t] ?? []).map((e) => ({
 				item: e,
-				uses: te(e)
+				uses: _(e)
 			}))
 		}]));
 	}
+	_spellGroups() {
+		return {
+			innate: {
+				items: [],
+				title: "action-pack-enhanced.category.innate"
+			},
+			atwill: {
+				items: [],
+				title: "action-pack-enhanced.category.atwill"
+			},
+			pact: {
+				items: [],
+				title: "action-pack-enhanced.category.pact"
+			},
+			...[...Array(10).keys()].reduce((e, t) => (e[`spell${t}`] = {
+				items: [],
+				title: `action-pack-enhanced.category.spell${t}`,
+				cost: 0
+			}, e), {})
+		};
+	}
+	_prepareAllSpells(e) {
+		let t = e.itemTypes.spell ?? [];
+		if (!t.length || !e.system.spells) return null;
+		let n = this._spellGroups();
+		for (let e of t) {
+			let { method: t, level: r } = e.system;
+			n[[
+				"innate",
+				"atwill",
+				"pact"
+			].includes(t) ? t : `spell${r}`]?.items.push({
+				item: e,
+				uses: _(e)
+			});
+		}
+		return {
+			title: "action-pack-enhanced.category.spell",
+			groups: n
+		};
+	}
 	_processItem(e, t, n, r, i) {
-		let a = e.system, o = te(e), s = this.settingShowNoUses || !o || o.available, c = a?.activities?.size > 0, l = e.getFlag("action-pack-enhanced", "hidden");
+		let a = e.system, o = _(e), s = this.settingShowNoUses || !o || o.available, c = a?.activities?.size > 0, l = e.getFlag("action-pack-enhanced", "hidden");
 		if (e.type === "equipment" && (a.identified && a.identifier === "shield" || e.name.includes("Shield")) && (a.equipped ? n.equipped.groups.shield.items.push({
 			item: e,
 			uses: o
@@ -802,86 +826,86 @@ var x = class extends HTMLElement {
 };
 x.elementStyles = [], x.shadowRootOptions = { mode: "open" }, x[b("elementProperties")] = /* @__PURE__ */ new Map(), x[b("finalized")] = /* @__PURE__ */ new Map(), Se?.({ ReactiveElement: x }), (ye.reactiveElementVersions ??= []).push("2.1.2");
 // node_modules/lit-html/lit-html.js
-var Ee = globalThis, De = (e) => e, S = Ee.trustedTypes, Oe = S ? S.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, ke = "$lit$", C = `lit$${Math.random().toFixed(9).slice(2)}$`, Ae = "?" + C, je = `<${Ae}>`, w = document, T = () => w.createComment(""), E = (e) => e === null || typeof e != "object" && typeof e != "function", Me = Array.isArray, Ne = (e) => Me(e) || typeof e?.[Symbol.iterator] == "function", Pe = "[ 	\n\f\r]", D = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, Fe = /-->/g, Ie = />/g, O = RegExp(`>|${Pe}(?:([^\\s"'>=/]+)(${Pe}*=${Pe}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`, "g"), Le = /'/g, Re = /"/g, ze = /^(?:script|style|textarea|title)$/i, Be = (e) => (t, ...n) => ({
+var Ee = globalThis, De = (e) => e, Oe = Ee.trustedTypes, ke = Oe ? Oe.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, Ae = "$lit$", S = `lit$${Math.random().toFixed(9).slice(2)}$`, je = "?" + S, Me = `<${je}>`, C = document, w = () => C.createComment(""), T = (e) => e === null || typeof e != "object" && typeof e != "function", Ne = Array.isArray, Pe = (e) => Ne(e) || typeof e?.[Symbol.iterator] == "function", Fe = "[ 	\n\f\r]", E = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, Ie = /-->/g, Le = />/g, D = RegExp(`>|${Fe}(?:([^\\s"'>=/]+)(${Fe}*=${Fe}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`, "g"), Re = /'/g, ze = /"/g, Be = /^(?:script|style|textarea|title)$/i, Ve = (e) => (t, ...n) => ({
 	_$litType$: e,
 	strings: t,
 	values: n
-}), k = Be(1), Ve = Be(2), A = Symbol.for("lit-noChange"), j = Symbol.for("lit-nothing"), He = /* @__PURE__ */ new WeakMap(), M = w.createTreeWalker(w, 129);
-function Ue(e, t) {
-	if (!Me(e) || !e.hasOwnProperty("raw")) throw Error("invalid template strings array");
-	return Oe === void 0 ? t : Oe.createHTML(t);
+}), O = Ve(1), He = Ve(2), k = Symbol.for("lit-noChange"), A = Symbol.for("lit-nothing"), Ue = /* @__PURE__ */ new WeakMap(), j = C.createTreeWalker(C, 129);
+function We(e, t) {
+	if (!Ne(e) || !e.hasOwnProperty("raw")) throw Error("invalid template strings array");
+	return ke === void 0 ? t : ke.createHTML(t);
 }
-var We = (e, t) => {
-	let n = e.length - 1, r = [], i, a = t === 2 ? "<svg>" : t === 3 ? "<math>" : "", o = D;
+var Ge = (e, t) => {
+	let n = e.length - 1, r = [], i, a = t === 2 ? "<svg>" : t === 3 ? "<math>" : "", o = E;
 	for (let t = 0; t < n; t++) {
 		let n = e[t], s, c, l = -1, u = 0;
-		for (; u < n.length && (o.lastIndex = u, c = o.exec(n), c !== null);) u = o.lastIndex, o === D ? c[1] === "!--" ? o = Fe : c[1] === void 0 ? c[2] === void 0 ? c[3] !== void 0 && (o = O) : (ze.test(c[2]) && (i = RegExp("</" + c[2], "g")), o = O) : o = Ie : o === O ? c[0] === ">" ? (o = i ?? D, l = -1) : c[1] === void 0 ? l = -2 : (l = o.lastIndex - c[2].length, s = c[1], o = c[3] === void 0 ? O : c[3] === "\"" ? Re : Le) : o === Re || o === Le ? o = O : o === Fe || o === Ie ? o = D : (o = O, i = void 0);
-		let d = o === O && e[t + 1].startsWith("/>") ? " " : "";
-		a += o === D ? n + je : l >= 0 ? (r.push(s), n.slice(0, l) + ke + n.slice(l) + C + d) : n + C + (l === -2 ? t : d);
+		for (; u < n.length && (o.lastIndex = u, c = o.exec(n), c !== null);) u = o.lastIndex, o === E ? c[1] === "!--" ? o = Ie : c[1] === void 0 ? c[2] === void 0 ? c[3] !== void 0 && (o = D) : (Be.test(c[2]) && (i = RegExp("</" + c[2], "g")), o = D) : o = Le : o === D ? c[0] === ">" ? (o = i ?? E, l = -1) : c[1] === void 0 ? l = -2 : (l = o.lastIndex - c[2].length, s = c[1], o = c[3] === void 0 ? D : c[3] === "\"" ? ze : Re) : o === ze || o === Re ? o = D : o === Ie || o === Le ? o = E : (o = D, i = void 0);
+		let d = o === D && e[t + 1].startsWith("/>") ? " " : "";
+		a += o === E ? n + Me : l >= 0 ? (r.push(s), n.slice(0, l) + Ae + n.slice(l) + S + d) : n + S + (l === -2 ? t : d);
 	}
-	return [Ue(e, a + (e[n] || "<?>") + (t === 2 ? "</svg>" : t === 3 ? "</math>" : "")), r];
-}, Ge = class e {
+	return [We(e, a + (e[n] || "<?>") + (t === 2 ? "</svg>" : t === 3 ? "</math>" : "")), r];
+}, Ke = class e {
 	constructor({ strings: t, _$litType$: n }, r) {
 		let i;
 		this.parts = [];
-		let a = 0, o = 0, s = t.length - 1, c = this.parts, [l, u] = We(t, n);
-		if (this.el = e.createElement(l, r), M.currentNode = this.el.content, n === 2 || n === 3) {
+		let a = 0, o = 0, s = t.length - 1, c = this.parts, [l, u] = Ge(t, n);
+		if (this.el = e.createElement(l, r), j.currentNode = this.el.content, n === 2 || n === 3) {
 			let e = this.el.content.firstChild;
 			e.replaceWith(...e.childNodes);
 		}
-		for (; (i = M.nextNode()) !== null && c.length < s;) {
+		for (; (i = j.nextNode()) !== null && c.length < s;) {
 			if (i.nodeType === 1) {
-				if (i.hasAttributes()) for (let e of i.getAttributeNames()) if (e.endsWith(ke)) {
-					let t = u[o++], n = i.getAttribute(e).split(C), r = /([.?@])?(.*)/.exec(t);
+				if (i.hasAttributes()) for (let e of i.getAttributeNames()) if (e.endsWith(Ae)) {
+					let t = u[o++], n = i.getAttribute(e).split(S), r = /([.?@])?(.*)/.exec(t);
 					c.push({
 						type: 1,
 						index: a,
 						name: r[2],
 						strings: n,
-						ctor: r[1] === "." ? Je : r[1] === "?" ? Ye : r[1] === "@" ? Xe : P
+						ctor: r[1] === "." ? Ye : r[1] === "?" ? Xe : r[1] === "@" ? Ze : N
 					}), i.removeAttribute(e);
-				} else e.startsWith(C) && (c.push({
+				} else e.startsWith(S) && (c.push({
 					type: 6,
 					index: a
 				}), i.removeAttribute(e));
-				if (ze.test(i.tagName)) {
-					let e = i.textContent.split(C), t = e.length - 1;
+				if (Be.test(i.tagName)) {
+					let e = i.textContent.split(S), t = e.length - 1;
 					if (t > 0) {
-						i.textContent = S ? S.emptyScript : "";
-						for (let n = 0; n < t; n++) i.append(e[n], T()), M.nextNode(), c.push({
+						i.textContent = Oe ? Oe.emptyScript : "";
+						for (let n = 0; n < t; n++) i.append(e[n], w()), j.nextNode(), c.push({
 							type: 2,
 							index: ++a
 						});
-						i.append(e[t], T());
+						i.append(e[t], w());
 					}
 				}
 			} else if (i.nodeType === 8) {
-				if (i.data === Ae) c.push({
+				if (i.data === je) c.push({
 					type: 2,
 					index: a
 				});
 				else {
 					let e = -1;
-					for (; (e = i.data.indexOf(C, e + 1)) !== -1;) c.push({
+					for (; (e = i.data.indexOf(S, e + 1)) !== -1;) c.push({
 						type: 7,
 						index: a
-					}), e += C.length - 1;
+					}), e += S.length - 1;
 				}
 			}
 			a++;
 		}
 	}
 	static createElement(e, t) {
-		let n = w.createElement("template");
+		let n = C.createElement("template");
 		return n.innerHTML = e, n;
 	}
 };
-function N(e, t, n = e, r) {
-	if (t === A) return t;
-	let i = r === void 0 ? n._$Cl : n._$Co?.[r], a = E(t) ? void 0 : t._$litDirective$;
-	return i?.constructor !== a && (i?._$AO?.(!1), a === void 0 ? i = void 0 : (i = new a(e), i._$AT(e, n, r)), r === void 0 ? n._$Cl = i : (n._$Co ??= [])[r] = i), i !== void 0 && (t = N(e, i._$AS(e, t.values), i, r)), t;
+function M(e, t, n = e, r) {
+	if (t === k) return t;
+	let i = r === void 0 ? n._$Cl : n._$Co?.[r], a = T(t) ? void 0 : t._$litDirective$;
+	return i?.constructor !== a && (i?._$AO?.(!1), a === void 0 ? i = void 0 : (i = new a(e), i._$AT(e, n, r)), r === void 0 ? n._$Cl = i : (n._$Co ??= [])[r] = i), i !== void 0 && (t = M(e, i._$AS(e, t.values), i, r)), t;
 }
-var Ke = class {
+var qe = class {
 	constructor(e, t) {
 		this._$AV = [], this._$AN = void 0, this._$AD = e, this._$AM = t;
 	}
@@ -892,28 +916,28 @@ var Ke = class {
 		return this._$AM._$AU;
 	}
 	u(e) {
-		let { el: { content: t }, parts: n } = this._$AD, r = (e?.creationScope ?? w).importNode(t, !0);
-		M.currentNode = r;
-		let i = M.nextNode(), a = 0, o = 0, s = n[0];
+		let { el: { content: t }, parts: n } = this._$AD, r = (e?.creationScope ?? C).importNode(t, !0);
+		j.currentNode = r;
+		let i = j.nextNode(), a = 0, o = 0, s = n[0];
 		for (; s !== void 0;) {
 			if (a === s.index) {
 				let t;
-				s.type === 2 ? t = new qe(i, i.nextSibling, this, e) : s.type === 1 ? t = new s.ctor(i, s.name, s.strings, this, e) : s.type === 6 && (t = new Ze(i, this, e)), this._$AV.push(t), s = n[++o];
+				s.type === 2 ? t = new Je(i, i.nextSibling, this, e) : s.type === 1 ? t = new s.ctor(i, s.name, s.strings, this, e) : s.type === 6 && (t = new Qe(i, this, e)), this._$AV.push(t), s = n[++o];
 			}
-			a !== s?.index && (i = M.nextNode(), a++);
+			a !== s?.index && (i = j.nextNode(), a++);
 		}
-		return M.currentNode = w, r;
+		return j.currentNode = C, r;
 	}
 	p(e) {
 		let t = 0;
 		for (let n of this._$AV) n !== void 0 && (n.strings === void 0 ? n._$AI(e[t]) : (n._$AI(e, n, t), t += n.strings.length - 2)), t++;
 	}
-}, qe = class e {
+}, Je = class e {
 	get _$AU() {
 		return this._$AM?._$AU ?? this._$Cv;
 	}
 	constructor(e, t, n, r) {
-		this.type = 2, this._$AH = j, this._$AN = void 0, this._$AA = e, this._$AB = t, this._$AM = n, this.options = r, this._$Cv = r?.isConnected ?? !0;
+		this.type = 2, this._$AH = A, this._$AN = void 0, this._$AA = e, this._$AB = t, this._$AM = n, this.options = r, this._$Cv = r?.isConnected ?? !0;
 	}
 	get parentNode() {
 		let e = this._$AA.parentNode, t = this._$AM;
@@ -926,7 +950,7 @@ var Ke = class {
 		return this._$AB;
 	}
 	_$AI(e, t = this) {
-		e = N(this, e, t), E(e) ? e === j || e == null || e === "" ? (this._$AH !== j && this._$AR(), this._$AH = j) : e !== this._$AH && e !== A && this._(e) : e._$litType$ === void 0 ? e.nodeType === void 0 ? Ne(e) ? this.k(e) : this._(e) : this.T(e) : this.$(e);
+		e = M(this, e, t), T(e) ? e === A || e == null || e === "" ? (this._$AH !== A && this._$AR(), this._$AH = A) : e !== this._$AH && e !== k && this._(e) : e._$litType$ === void 0 ? e.nodeType === void 0 ? Pe(e) ? this.k(e) : this._(e) : this.T(e) : this.$(e);
 	}
 	O(e) {
 		return this._$AA.parentNode.insertBefore(e, this._$AB);
@@ -935,24 +959,24 @@ var Ke = class {
 		this._$AH !== e && (this._$AR(), this._$AH = this.O(e));
 	}
 	_(e) {
-		this._$AH !== j && E(this._$AH) ? this._$AA.nextSibling.data = e : this.T(w.createTextNode(e)), this._$AH = e;
+		this._$AH !== A && T(this._$AH) ? this._$AA.nextSibling.data = e : this.T(C.createTextNode(e)), this._$AH = e;
 	}
 	$(e) {
-		let { values: t, _$litType$: n } = e, r = typeof n == "number" ? this._$AC(e) : (n.el === void 0 && (n.el = Ge.createElement(Ue(n.h, n.h[0]), this.options)), n);
+		let { values: t, _$litType$: n } = e, r = typeof n == "number" ? this._$AC(e) : (n.el === void 0 && (n.el = Ke.createElement(We(n.h, n.h[0]), this.options)), n);
 		if (this._$AH?._$AD === r) this._$AH.p(t);
 		else {
-			let e = new Ke(r, this), n = e.u(this.options);
+			let e = new qe(r, this), n = e.u(this.options);
 			e.p(t), this.T(n), this._$AH = e;
 		}
 	}
 	_$AC(e) {
-		let t = He.get(e.strings);
-		return t === void 0 && He.set(e.strings, t = new Ge(e)), t;
+		let t = Ue.get(e.strings);
+		return t === void 0 && Ue.set(e.strings, t = new Ke(e)), t;
 	}
 	k(t) {
-		Me(this._$AH) || (this._$AH = [], this._$AR());
+		Ne(this._$AH) || (this._$AH = [], this._$AR());
 		let n = this._$AH, r, i = 0;
-		for (let a of t) i === n.length ? n.push(r = new e(this.O(T()), this.O(T()), this, this.options)) : r = n[i], r._$AI(a), i++;
+		for (let a of t) i === n.length ? n.push(r = new e(this.O(w()), this.O(w()), this, this.options)) : r = n[i], r._$AI(a), i++;
 		i < n.length && (this._$AR(r && r._$AB.nextSibling, i), n.length = i);
 	}
 	_$AR(e = this._$AA.nextSibling, t) {
@@ -964,7 +988,7 @@ var Ke = class {
 	setConnected(e) {
 		this._$AM === void 0 && (this._$Cv = e, this._$AP?.(e));
 	}
-}, P = class {
+}, N = class {
 	get tagName() {
 		return this.element.tagName;
 	}
@@ -972,47 +996,47 @@ var Ke = class {
 		return this._$AM._$AU;
 	}
 	constructor(e, t, n, r, i) {
-		this.type = 1, this._$AH = j, this._$AN = void 0, this.element = e, this.name = t, this._$AM = r, this.options = i, n.length > 2 || n[0] !== "" || n[1] !== "" ? (this._$AH = Array(n.length - 1).fill(/* @__PURE__ */ new String()), this.strings = n) : this._$AH = j;
+		this.type = 1, this._$AH = A, this._$AN = void 0, this.element = e, this.name = t, this._$AM = r, this.options = i, n.length > 2 || n[0] !== "" || n[1] !== "" ? (this._$AH = Array(n.length - 1).fill(/* @__PURE__ */ new String()), this.strings = n) : this._$AH = A;
 	}
 	_$AI(e, t = this, n, r) {
 		let i = this.strings, a = !1;
-		if (i === void 0) e = N(this, e, t, 0), a = !E(e) || e !== this._$AH && e !== A, a && (this._$AH = e);
+		if (i === void 0) e = M(this, e, t, 0), a = !T(e) || e !== this._$AH && e !== k, a && (this._$AH = e);
 		else {
 			let r = e, o, s;
-			for (e = i[0], o = 0; o < i.length - 1; o++) s = N(this, r[n + o], t, o), s === A && (s = this._$AH[o]), a ||= !E(s) || s !== this._$AH[o], s === j ? e = j : e !== j && (e += (s ?? "") + i[o + 1]), this._$AH[o] = s;
+			for (e = i[0], o = 0; o < i.length - 1; o++) s = M(this, r[n + o], t, o), s === k && (s = this._$AH[o]), a ||= !T(s) || s !== this._$AH[o], s === A ? e = A : e !== A && (e += (s ?? "") + i[o + 1]), this._$AH[o] = s;
 		}
 		a && !r && this.j(e);
 	}
 	j(e) {
-		e === j ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, e ?? "");
+		e === A ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, e ?? "");
 	}
-}, Je = class extends P {
+}, Ye = class extends N {
 	constructor() {
 		super(...arguments), this.type = 3;
 	}
 	j(e) {
-		this.element[this.name] = e === j ? void 0 : e;
+		this.element[this.name] = e === A ? void 0 : e;
 	}
-}, Ye = class extends P {
+}, Xe = class extends N {
 	constructor() {
 		super(...arguments), this.type = 4;
 	}
 	j(e) {
-		this.element.toggleAttribute(this.name, !!e && e !== j);
+		this.element.toggleAttribute(this.name, !!e && e !== A);
 	}
-}, Xe = class extends P {
+}, Ze = class extends N {
 	constructor(e, t, n, r, i) {
 		super(e, t, n, r, i), this.type = 5;
 	}
 	_$AI(e, t = this) {
-		if ((e = N(this, e, t, 0) ?? j) === A) return;
-		let n = this._$AH, r = e === j && n !== j || e.capture !== n.capture || e.once !== n.once || e.passive !== n.passive, i = e !== j && (n === j || r);
+		if ((e = M(this, e, t, 0) ?? A) === k) return;
+		let n = this._$AH, r = e === A && n !== A || e.capture !== n.capture || e.once !== n.once || e.passive !== n.passive, i = e !== A && (n === A || r);
 		r && this.element.removeEventListener(this.name, this, n), i && this.element.addEventListener(this.name, this, e), this._$AH = e;
 	}
 	handleEvent(e) {
 		typeof this._$AH == "function" ? this._$AH.call(this.options?.host ?? this.element, e) : this._$AH.handleEvent(e);
 	}
-}, Ze = class {
+}, Qe = class {
 	constructor(e, t, n) {
 		this.element = e, this.type = 6, this._$AN = void 0, this._$AM = t, this.options = n;
 	}
@@ -1020,33 +1044,33 @@ var Ke = class {
 		return this._$AM._$AU;
 	}
 	_$AI(e) {
-		N(this, e);
+		M(this, e);
 	}
-}, Qe = {
-	M: ke,
-	P: C,
-	A: Ae,
+}, $e = {
+	M: Ae,
+	P: S,
+	A: je,
 	C: 1,
-	L: We,
-	R: Ke,
-	D: Ne,
-	V: N,
-	I: qe,
-	H: P,
-	N: Ye,
-	U: Xe,
-	B: Je,
-	F: Ze
+	L: Ge,
+	R: qe,
+	D: Pe,
+	V: M,
+	I: Je,
+	H: N,
+	N: Xe,
+	U: Ze,
+	B: Ye,
+	F: Qe
 };
-(0, Ee.litHtmlPolyfillSupport)?.(Ge, qe), (Ee.litHtmlVersions ??= []).push("3.3.2");
-var $e = (e, t, n) => {
+(0, Ee.litHtmlPolyfillSupport)?.(Ke, Je), (Ee.litHtmlVersions ??= []).push("3.3.2");
+var et = (e, t, n) => {
 	let r = n?.renderBefore ?? t, i = r._$litPart$;
 	if (i === void 0) {
 		let e = n?.renderBefore ?? null;
-		r._$litPart$ = i = new qe(t.insertBefore(T(), e), e, void 0, n ?? {});
+		r._$litPart$ = i = new Je(t.insertBefore(w(), e), e, void 0, n ?? {});
 	}
 	return i._$AI(e), i;
-}, et = globalThis, F = class extends x {
+}, tt = globalThis, P = class extends x {
 	constructor() {
 		super(...arguments), this.renderOptions = { host: this }, this._$Do = void 0;
 	}
@@ -1056,7 +1080,7 @@ var $e = (e, t, n) => {
 	}
 	update(e) {
 		let t = this.render();
-		this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(e), this._$Do = $e(t, this.renderRoot, this.renderOptions);
+		this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(e), this._$Do = et(t, this.renderRoot, this.renderOptions);
 	}
 	connectedCallback() {
 		super.connectedCallback(), this._$Do?.setConnected(!0);
@@ -1065,22 +1089,22 @@ var $e = (e, t, n) => {
 		super.disconnectedCallback(), this._$Do?.setConnected(!1);
 	}
 	render() {
-		return A;
+		return k;
 	}
 };
-F._$litElement$ = !0, F.finalized = !0, et.litElementHydrateSupport?.({ LitElement: F }), (0, et.litElementPolyfillSupport)?.({ LitElement: F }), (et.litElementVersions ??= []).push("4.2.2");
+P._$litElement$ = !0, P.finalized = !0, tt.litElementHydrateSupport?.({ LitElement: P }), (0, tt.litElementPolyfillSupport)?.({ LitElement: P }), (tt.litElementVersions ??= []).push("4.2.2");
 // node_modules/lit-html/directive.js
-var tt = {
+var nt = {
 	ATTRIBUTE: 1,
 	CHILD: 2,
 	PROPERTY: 3,
 	BOOLEAN_ATTRIBUTE: 4,
 	EVENT: 5,
 	ELEMENT: 6
-}, nt = (e) => (...t) => ({
+}, rt = (e) => (...t) => ({
 	_$litDirective$: e,
 	values: t
-}), rt = class {
+}), it = class {
 	constructor(e) {}
 	get _$AU() {
 		return this._$AM._$AU;
@@ -1094,9 +1118,9 @@ var tt = {
 	update(e, t) {
 		return this.render(...t);
 	}
-}, { I: it } = Qe, at = (e) => e, ot = () => document.createComment(""), I = (e, t, n) => {
+}, { I: at } = $e, ot = (e) => e, st = () => document.createComment(""), F = (e, t, n) => {
 	let r = e._$AA.parentNode, i = t === void 0 ? e._$AB : t._$AA;
-	if (n === void 0) n = new it(r.insertBefore(ot(), i), r.insertBefore(ot(), i), e, e.options);
+	if (n === void 0) n = new at(r.insertBefore(st(), i), r.insertBefore(st(), i), e, e.options);
 	else {
 		let t = n._$AB.nextSibling, a = n._$AM, o = a !== e;
 		if (o) {
@@ -1106,21 +1130,21 @@ var tt = {
 		if (t !== i || o) {
 			let e = n._$AA;
 			for (; e !== t;) {
-				let t = at(e).nextSibling;
-				at(r).insertBefore(e, i), e = t;
+				let t = ot(e).nextSibling;
+				ot(r).insertBefore(e, i), e = t;
 			}
 		}
 	}
 	return n;
-}, L = (e, t, n = e) => (e._$AI(t, n), e), st = {}, ct = (e, t = st) => e._$AH = t, lt = (e) => e._$AH, ut = (e) => {
+}, I = (e, t, n = e) => (e._$AI(t, n), e), ct = {}, lt = (e, t = ct) => e._$AH = t, ut = (e) => e._$AH, dt = (e) => {
 	e._$AR(), e._$AA.remove();
-}, dt = (e, t, n) => {
+}, ft = (e, t, n) => {
 	let r = /* @__PURE__ */ new Map();
 	for (let i = t; i <= n; i++) r.set(e[i], i);
 	return r;
-}, ft = nt(class extends rt {
+}, pt = rt(class extends it {
 	constructor(e) {
-		if (super(e), e.type !== tt.CHILD) throw Error("repeat() can only be used in text expressions");
+		if (super(e), e.type !== nt.CHILD) throw Error("repeat() can only be used in text expressions");
 	}
 	dt(e, t, n) {
 		let r;
@@ -1136,42 +1160,42 @@ var tt = {
 		return this.dt(e, t, n).values;
 	}
 	update(e, [t, n, r]) {
-		let i = lt(e), { values: a, keys: o } = this.dt(t, n, r);
+		let i = ut(e), { values: a, keys: o } = this.dt(t, n, r);
 		if (!Array.isArray(i)) return this.ut = o, a;
 		let s = this.ut ??= [], c = [], l, u, d = 0, f = i.length - 1, p = 0, m = a.length - 1;
 		for (; d <= f && p <= m;) if (i[d] === null) d++;
 		else if (i[f] === null) f--;
-		else if (s[d] === o[p]) c[p] = L(i[d], a[p]), d++, p++;
-		else if (s[f] === o[m]) c[m] = L(i[f], a[m]), f--, m--;
-		else if (s[d] === o[m]) c[m] = L(i[d], a[m]), I(e, c[m + 1], i[d]), d++, m--;
-		else if (s[f] === o[p]) c[p] = L(i[f], a[p]), I(e, i[d], i[f]), f--, p++;
-		else if (l === void 0 && (l = dt(o, p, m), u = dt(s, d, f)), l.has(s[d])) {
+		else if (s[d] === o[p]) c[p] = I(i[d], a[p]), d++, p++;
+		else if (s[f] === o[m]) c[m] = I(i[f], a[m]), f--, m--;
+		else if (s[d] === o[m]) c[m] = I(i[d], a[m]), F(e, c[m + 1], i[d]), d++, m--;
+		else if (s[f] === o[p]) c[p] = I(i[f], a[p]), F(e, i[d], i[f]), f--, p++;
+		else if (l === void 0 && (l = ft(o, p, m), u = ft(s, d, f)), l.has(s[d])) {
 			if (l.has(s[f])) {
 				let t = u.get(o[p]), n = t === void 0 ? null : i[t];
 				if (n === null) {
-					let t = I(e, i[d]);
-					L(t, a[p]), c[p] = t;
-				} else c[p] = L(n, a[p]), I(e, i[d], n), i[t] = null;
+					let t = F(e, i[d]);
+					I(t, a[p]), c[p] = t;
+				} else c[p] = I(n, a[p]), F(e, i[d], n), i[t] = null;
 				p++;
-			} else ut(i[f]), f--;
-		} else ut(i[d]), d++;
+			} else dt(i[f]), f--;
+		} else dt(i[d]), d++;
 		for (; p <= m;) {
-			let t = I(e, c[m + 1]);
-			L(t, a[p]), c[p++] = t;
+			let t = F(e, c[m + 1]);
+			I(t, a[p]), c[p++] = t;
 		}
 		for (; d <= f;) {
 			let e = i[d++];
-			e !== null && ut(e);
+			e !== null && dt(e);
 		}
-		return this.ut = o, ct(e, c), A;
+		return this.ut = o, lt(e, c), k;
 	}
-}), pt = class extends rt {
+}), mt = class extends it {
 	constructor(e) {
-		if (super(e), this.it = j, e.type !== tt.CHILD) throw Error(this.constructor.directiveName + "() can only be used in child bindings");
+		if (super(e), this.it = A, e.type !== nt.CHILD) throw Error(this.constructor.directiveName + "() can only be used in child bindings");
 	}
 	render(e) {
-		if (e === j || e == null) return this._t = void 0, this.it = e;
-		if (e === A) return e;
+		if (e === A || e == null) return this._t = void 0, this.it = e;
+		if (e === k) return e;
 		if (typeof e != "string") throw Error(this.constructor.directiveName + "() called with a non-string value");
 		if (e === this.it) return this._t;
 		this.it = e;
@@ -1183,19 +1207,19 @@ var tt = {
 		};
 	}
 };
-pt.directiveName = "unsafeHTML", pt.resultType = 1;
-var mt = nt(pt), R = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), ht = 80, gt = {
+mt.directiveName = "unsafeHTML", mt.resultType = 1;
+var ht = rt(mt), L = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), gt = 80, _t = {
 	action: "DND5E.Action",
 	bonus: "DND5E.BonusAction",
 	reaction: "DND5E.Reaction"
-}, _t = [
+}, vt = [
 	"weapon",
 	"equipment",
 	"consumable",
 	"tool",
 	"loot",
 	"container"
-], vt = /* @__PURE__ */ new Map(), yt = class extends F {
+], yt = /* @__PURE__ */ new Map(), bt = class extends P {
 	static properties = {
 		actor: { type: Object },
 		category: { type: String },
@@ -1214,7 +1238,7 @@ var mt = nt(pt), R = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), ht 
 		_enchant: { state: !0 }
 	};
 	constructor() {
-		super(), this._search = "", this._filters = {}, this._picked = {}, this._added = {}, this._limit = ht;
+		super(), this._search = "", this._filters = {}, this._picked = {}, this._added = {}, this._limit = gt;
 	}
 	createRenderRoot() {
 		return this;
@@ -1241,9 +1265,9 @@ var mt = nt(pt), R = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), ht 
 	}
 	async _load() {
 		try {
-			let e = await jt(this.category);
+			let e = await Mt(this.category);
 			this._groups = this._isSpells ? this._spellGroups(e) : this._itemGroups(e);
-			let { filters: t, sort: n } = vt.get(this._memoryKey) ?? {};
+			let { filters: t, sort: n } = yt.get(this._memoryKey) ?? {};
 			this._filters = t ?? this._defaultFilters(e), this._sort = n ?? (this._isSpells ? "level" : "name"), this._entries = e, await this.updateComplete, this.querySelector(".ape-browser-search")?.focus();
 		} catch (e) {
 			console.error("action-pack-enhanced | Could not load the compendiums", e), this._failed = !0;
@@ -1254,7 +1278,7 @@ var mt = nt(pt), R = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), ht 
 		return [
 			{
 				id: "list",
-				label: R("browser.class"),
+				label: L("browser.class"),
 				options: t,
 				test: (e, n) => {
 					let r = t.find((e) => e.value === n);
@@ -1267,44 +1291,44 @@ var mt = nt(pt), R = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), ht 
 				compact: !0,
 				options: n.map((e) => ({
 					value: e,
-					label: e === 0 ? R("browser.cantrip") : String(e)
+					label: e === 0 ? L("browser.cantrip") : String(e)
 				})),
 				test: (e, t) => e.level === t
 			},
 			{
 				id: "options",
-				label: R("browser.only"),
+				label: L("browser.only"),
 				all: !0,
 				options: [
 					...r ? [{
 						value: "castable",
-						label: R("browser.castable"),
-						title: R("browser.castable-title")
+						label: L("browser.castable"),
+						title: L("browser.castable-title")
 					}] : [],
 					{
 						value: "new",
-						label: R("browser.not-known")
+						label: L("browser.not-known")
 					},
 					{
 						value: "ritual",
-						label: R("flag.ritual-title")
+						label: L("flag.ritual-title")
 					},
 					{
 						value: "concentration",
-						label: R("flag.concentration-title")
+						label: L("flag.concentration-title")
 					}
 				],
 				test: (e, t) => t === "castable" ? e.level <= r : t === "new" ? !this._owned(e) : e.properties.has(t)
 			},
 			{
 				id: "casting",
-				label: R("browser.casting-time"),
-				options: [...Object.entries(gt).map(([e, t]) => ({
+				label: L("browser.casting-time"),
+				options: [...Object.entries(_t).map(([e, t]) => ({
 					value: e,
 					label: game.i18n.localize(t)
 				})), {
 					value: "longer",
-					label: R("browser.longer")
+					label: L("browser.longer")
 				}],
 				test: (e, t) => e.casting === t
 			},
@@ -1325,8 +1349,8 @@ var mt = nt(pt), R = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), ht 
 		return [
 			{
 				id: "type",
-				label: R("browser.type"),
-				options: _t.filter((e) => t.has(e)).map((e) => ({
+				label: L("browser.type"),
+				options: vt.filter((e) => t.has(e)).map((e) => ({
 					value: e,
 					label: game.i18n.localize(`TYPES.Item.${e}`)
 				})),
@@ -1339,21 +1363,21 @@ var mt = nt(pt), R = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), ht 
 			},
 			{
 				id: "options",
-				label: R("browser.only"),
+				label: L("browser.only"),
 				all: !0,
 				options: [
 					{
 						value: "magical",
-						label: R("browser.magical")
+						label: L("browser.magical")
 					},
 					{
 						value: "no-attunement",
-						label: R("browser.no-attunement")
+						label: L("browser.no-attunement")
 					},
 					{
 						value: "enchantment",
-						label: R("browser.enchantments"),
-						title: R("browser.enchantments-title")
+						label: L("browser.enchantments"),
+						title: L("browser.enchantments-title")
 					}
 				],
 				test: (e, t) => t === "magical" ? e.properties.has("mgc") || !!e.rarity : t === "enchantment" ? !!e.enchantment : !e.attunement
@@ -1374,7 +1398,7 @@ var mt = nt(pt), R = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), ht 
 		let t = [...new Set(e.map((e) => e.rules).filter(Boolean))].sort().reverse(), n = [...new Set(e.map((e) => e.source).filter(Boolean))].sort((e, t) => e.localeCompare(t, game.i18n.lang));
 		return [{
 			id: "rules",
-			label: R("browser.rules"),
+			label: L("browser.rules"),
 			options: t.map((e) => ({
 				value: e,
 				label: e
@@ -1382,7 +1406,7 @@ var mt = nt(pt), R = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), ht 
 			test: (e, t) => !e.rules || e.rules === t
 		}, {
 			id: "source",
-			label: R("browser.source"),
+			label: L("browser.source"),
 			options: n.map((e) => ({
 				value: e,
 				label: e,
@@ -1416,7 +1440,7 @@ var mt = nt(pt), R = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), ht 
 			if (t.id !== "subtype" || e.length !== 1) return t;
 			let [n] = e, r = [...new Set(this._entries.filter((e) => e.type === n).map((e) => e.subtype))].map((e) => ({
 				value: e,
-				label: wt(n, e)
+				label: Tt(n, e)
 			})).filter((e) => e.label).sort((e, t) => e.label.localeCompare(t.label, game.i18n.lang));
 			return {
 				...t,
@@ -1429,7 +1453,7 @@ var mt = nt(pt), R = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), ht 
 		let e = this._groups.map((e) => ({
 			...e,
 			values: [...this._filters[e.id] ?? []]
-		})).filter((e) => e.values.length), t = Tt(this._search).split(/\s+/).filter(Boolean), n = this._entries.filter((n) => t.every((e) => n.search.includes(e)) && e.every(({ values: e, all: t, test: r }) => e[t ? "every" : "some"]((e) => r(n, e)))), r = this._mergeVersions(n), i = ["", ...Object.keys(CONFIG.DND5E.itemRarity)], a = {
+		})).filter((e) => e.values.length), t = Et(this._search).split(/\s+/).filter(Boolean), n = this._entries.filter((n) => t.every((e) => n.search.includes(e)) && e.every(({ values: e, all: t, test: r }) => e[t ? "every" : "some"]((e) => r(n, e)))), r = this._mergeVersions(n), i = ["", ...Object.keys(CONFIG.DND5E.itemRarity)], a = {
 			level: (e) => e.level,
 			price: (e) => e.price,
 			rarity: (e) => i.indexOf(e.rarity)
@@ -1449,9 +1473,9 @@ var mt = nt(pt), R = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), ht 
 	}
 	_change(e) {
 		Object.assign(this, e, {
-			_limit: ht,
+			_limit: gt,
 			_open: null
-		}), vt.set(this._memoryKey, {
+		}), yt.set(this._memoryKey, {
 			filters: this._filters,
 			sort: this._sort
 		}), this.querySelector(".ape-browser-list")?.scrollTo({ top: 0 });
@@ -1532,25 +1556,25 @@ var mt = nt(pt), R = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), ht 
 	}
 	_onScroll(e) {
 		let { scrollTop: t, clientHeight: n, scrollHeight: r } = e.currentTarget;
-		t + n > r - 600 && (this._limit += ht);
+		t + n > r - 600 && (this._limit += gt);
 	}
 	render() {
-		if (this._failed) return k`<p class="ape-browser-message">${R("browser.failed")}</p>`;
-		if (!this._entries) return k`<p class="ape-browser-message"><i class="fas fa-spinner fa-spin"></i> ${R("browser.loading")}</p>`;
+		if (this._failed) return O`<p class="ape-browser-message">${L("browser.failed")}</p>`;
+		if (!this._entries) return O`<p class="ape-browser-message"><i class="fas fa-spinner fa-spin"></i> ${L("browser.loading")}</p>`;
 		let e = this._matches(), t = this._search || Object.values(this._filters).some((e) => e.size), n = this._isSpells ? ["level", "name"] : [
 			"name",
 			"price",
 			"rarity"
 		];
-		return k`
+		return O`
             <div class="ape-browser-bar">
-                <input type="search" class="ape-browser-search" placeholder="${R("browser.search")}" aria-label="${R("browser.search")}"
+                <input type="search" class="ape-browser-search" placeholder="${L("browser.search")}" aria-label="${L("browser.search")}"
                     .value="${this._search}" @input="${(e) => this._change({ _search: e.target.value })}">
-                <div class="ape-browser-sort" role="group" aria-label="${R("browser.sort")}">
-                    <span>${R("browser.sort")}</span>
-                    ${n.map((e) => k`
+                <div class="ape-browser-sort" role="group" aria-label="${L("browser.sort")}">
+                    <span>${L("browser.sort")}</span>
+                    ${n.map((e) => O`
                         <button type="button" class="ape-button ${this._sort === e ? "active" : ""}" aria-pressed="${this._sort === e}"
-                            @click="${() => this._change({ _sort: e })}">${R(`browser.sort-${e}`)}</button>
+                            @click="${() => this._change({ _sort: e })}">${L(`browser.sort-${e}`)}</button>
                     `)}
                 </div>
             </div>
@@ -1562,97 +1586,97 @@ var mt = nt(pt), R = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), ht 
                             @click="${() => this._change({
 			_filters: {},
 			_search: ""
-		})}">${R("browser.clear")}</button>
+		})}">${L("browser.clear")}</button>
                     </div>
                     ${this._visibleGroups().map((e) => this._renderGroup(e))}
                 </div>
                 <div class="ape-browser-list" @scroll="${this._onScroll}">
-                    ${e.length ? this._renderRows(e.slice(0, this._limit)) : k`<p class="ape-browser-message">${R("browser.empty")}</p>`}
+                    ${e.length ? this._renderRows(e.slice(0, this._limit)) : O`<p class="ape-browser-message">${L("browser.empty")}</p>`}
                 </div>
             </div>
         `;
 	}
 	_renderGroup({ id: e, label: t, options: n, compact: r }) {
-		return k`
+		return O`
             <div class="ape-browser-group ${r ? "is-compact" : ""}" role="group" aria-label="${t}">
                 <span class="ape-browser-label">${t}</span>
                 ${n.map((t) => {
 			let n = !!this._filters[e]?.has(t.value);
-			return k`<button type="button" class="ape-button ${n ? "active" : ""}" aria-pressed="${n}" title="${t.title ?? j}"
+			return O`<button type="button" class="ape-button ${n ? "active" : ""}" aria-pressed="${n}" title="${t.title ?? A}"
                         @click="${() => this._toggle(e, t.value)}">${t.label}</button>`;
 		})}
             </div>
         `;
 	}
 	_heading(e) {
-		return this._sort === "level" ? CONFIG.DND5E.spellLevels[e.level] : this._sort === "rarity" ? (CONFIG.DND5E.itemRarity[e.rarity] ?? R("browser.no-rarity")).capitalize() : null;
+		return this._sort === "level" ? CONFIG.DND5E.spellLevels[e.level] : this._sort === "rarity" ? (CONFIG.DND5E.itemRarity[e.rarity] ?? L("browser.no-rarity")).capitalize() : null;
 	}
 	_renderRows(e) {
 		let t = null;
-		return ft(e, (e) => e.key, (e) => {
+		return pt(e, (e) => e.key, (e) => {
 			let n = this._heading(e), r = n && n !== t;
-			return t = n, k`
-                ${r ? k`<h3 class="ape-section-title">${n}</h3>` : j}
+			return t = n, O`
+                ${r ? O`<h3 class="ape-section-title">${n}</h3>` : A}
                 ${this._renderEntry(e)}
             `;
 		});
 	}
 	_renderEntry(e) {
-		let t = e.type === "spell", n = this._open === e.key, r = e.versions.length - 1, i = this._owned(e), a = t ? ["concentration", "ritual"].filter((t) => e.properties.has(t)).map((e) => R(`flag.${e}-title`)) : e.attunement ? [game.i18n.localize("DND5E.Attunement")] : [], o = [t ? CONFIG.DND5E.spellSchools[e.school]?.label : null, e.summary].filter(Boolean).join(", "), s = R(t && i ? "browser.known-title" : "browser.add");
-		return k`
+		let t = e.type === "spell", n = this._open === e.key, r = e.versions.length - 1, i = this._owned(e), a = t ? ["concentration", "ritual"].filter((t) => e.properties.has(t)).map((e) => L(`flag.${e}-title`)) : e.attunement ? [game.i18n.localize("DND5E.Attunement")] : [], o = [t ? CONFIG.DND5E.spellSchools[e.school]?.label : null, e.summary].filter(Boolean).join(", "), s = L(t && i ? "browser.known-title" : "browser.add");
+		return O`
             <div class="ape-item-row">
                 <button type="button" class="ape-browser-entry" aria-expanded="${n}" @click="${() => this._toggleOpen(e)}">
                     <span class="ape-item-icon ${e.rarity}"><img src="${e.img}" alt="" loading="lazy"></span>
                     <span class="ape-item-name">
                         <span class="ape-item-title ${e.rarity}" title="${e.name}">${e.name}</span>
-                        ${o ? k`<span class="ape-item-sub">${o}</span>` : j}
+                        ${o ? O`<span class="ape-item-sub">${o}</span>` : A}
                     </span>
                 </button>
-                ${a.map((e) => k`<span class="ape-tag">${e}</span>`)}
+                ${a.map((e) => O`<span class="ape-tag">${e}</span>`)}
                 <span class="ape-browser-source" title="${e.versions.map((e) => CONFIG.DND5E.sourceBooks[e.source] ?? e.source).join(", ")}">${e.source}${r ? ` +${r}` : ""}</span>
-                ${e.enchantment ? k`
-                    <button type="button" class="ape-button ape-browser-add" title="${R("browser.enchant-title")}" aria-label="${R("browser.enchant-title")}: ${e.name}"
-                            @click="${() => this._toggleOpen(e)}"><i class="fas fa-wand-magic-sparkles"></i> ${R("browser.enchant")}</button>
-                ` : k`<button type="button" class="ape-button ape-browser-add ${i ? "is-owned" : ""}" title="${s}" aria-label="${s}: ${e.name}"
+                ${e.enchantment ? O`
+                    <button type="button" class="ape-button ape-browser-add" title="${L("browser.enchant-title")}" aria-label="${L("browser.enchant-title")}: ${e.name}"
+                            @click="${() => this._toggleOpen(e)}"><i class="fas fa-wand-magic-sparkles"></i> ${L("browser.enchant")}</button>
+                ` : O`<button type="button" class="ape-button ape-browser-add ${i ? "is-owned" : ""}" title="${s}" aria-label="${s}: ${e.name}"
                         ?disabled="${this._adding === e.uuid}" @click="${() => this._add(e)}">
-                    ${i ? t ? k`<i class="fas fa-check"></i> ${R("browser.known")}` : k`<i class="fas fa-plus"></i> ${game.i18n.format("action-pack-enhanced.browser.have", { count: i })}` : k`<i class="fas fa-plus"></i> ${R("browser.add")}`}
+                    ${i ? t ? O`<i class="fas fa-check"></i> ${L("browser.known")}` : O`<i class="fas fa-plus"></i> ${game.i18n.format("action-pack-enhanced.browser.have", { count: i })}` : O`<i class="fas fa-plus"></i> ${L("browser.add")}`}
                 </button>`}
             </div>
-            ${t ? j : this._renderEquip(e, n)}
-            ${n ? this._renderDetails(e) : j}
+            ${t ? A : this._renderEquip(e, n)}
+            ${n ? this._renderDetails(e) : A}
         `;
 	}
 	_renderEquip(e, t) {
-		let n = (this._added[e.key] ?? []).map((e) => this.actor.items.get(e)), r = [.../* @__PURE__ */ new Set([...n, ...t ? this._ownedItems(e) : []])].filter((e) => e && (["weapon", "equipment"].includes(e.type) || e.system.attunement)), i = (e, t, n, r) => k`
+		let n = (this._added[e.key] ?? []).map((e) => this.actor.items.get(e)), r = [.../* @__PURE__ */ new Set([...n, ...t ? this._ownedItems(e) : []])].filter((e) => e && (["weapon", "equipment"].includes(e.type) || e.system.attunement)), i = (e, t, n, r) => O`
             <button type="button" class="ape-button ${e ? "is-on" : ""}" aria-pressed="${!!e}" @click="${r}">
-                ${e ? k`<i class="fas fa-check"></i> ` : j}${game.i18n.localize(e ? t : n)}
+                ${e ? O`<i class="fas fa-check"></i> ` : A}${game.i18n.localize(e ? t : n)}
             </button>
         `, { value: a, max: o } = this.actor.system.attributes.attunement ?? {};
-		return r.map((e) => k`
+		return r.map((e) => O`
             <div class="ape-browser-equip">
                 <span>${e.name}</span>
-                ${e.system.attunement && o ? k`<span class="ape-browser-attuned">${game.i18n.localize("DND5E.Attuned")} ${a}/${o}</span>` : j}
+                ${e.system.attunement && o ? O`<span class="ape-browser-attuned">${game.i18n.localize("DND5E.Attuned")} ${a}/${o}</span>` : A}
                 ${i(e.system.equipped, "DND5E.Equipped", "DND5E.ContextMenuActionEquip", () => this.api.toggleEquipped(e))}
-                ${e.system.attunement ? i(e.system.attuned, "DND5E.Attuned", "DND5E.ContextMenuActionAttune", () => this.api.toggleAttuned(e)) : j}
+                ${e.system.attunement ? i(e.system.attuned, "DND5E.Attuned", "DND5E.ContextMenuActionAttune", () => this.api.toggleAttuned(e)) : A}
             </div>
         `);
 	}
 	_renderEnchant(e) {
-		let { effectId: t, target: n } = this._enchant, { options: r } = e.enchantment, i = [...this.actor.items].filter((t) => "quantity" in t.system && Pt(e, {
+		let { effectId: t, target: n } = this._enchant, { options: r } = e.enchantment, i = [...this.actor.items].filter((t) => "quantity" in t.system && Ft(e, {
 			type: t.type,
 			subtype: t.system.type?.value ?? "",
 			properties: t.system.properties ?? /* @__PURE__ */ new Set()
-		})), a = Ft(e, this._entries);
-		if (!i.length && !a.length) return k`
+		})), a = It(e, this._entries);
+		if (!i.length && !a.length) return O`
             <div class="ape-browser-enchant">
-                <p>${R("browser.enchant-none")}</p>
-                <button type="button" class="ape-button" ?disabled="${this._adding}" @click="${() => this._add(e)}">${R("browser.add-as-is")}</button>
+                <p>${L("browser.enchant-none")}</p>
+                <button type="button" class="ape-button" ?disabled="${this._adding}" @click="${() => this._add(e)}">${L("browser.add-as-is")}</button>
             </div>
         `;
-		let o = n && r.find((e) => e.id === t).name.replaceAll("{}", n.name), s = (e, t) => t.length ? k`
+		let o = n && r.find((e) => e.id === t).name.replaceAll("{}", n.name), s = (e, t) => t.length ? O`
             <div class="ape-browser-group" role="group" aria-label="${e}">
                 <span class="ape-browser-label">${e}</span>
-                ${t.map(({ label: e, active: t, choose: n }) => k`
+                ${t.map(({ label: e, active: t, choose: n }) => O`
                     <button type="button" class="ape-button ${t ? "active" : ""}" aria-pressed="${t}"
                         @click="${() => {
 			this._enchant = {
@@ -1662,15 +1686,15 @@ var mt = nt(pt), R = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), ht 
 		}}">${e}</button>
                 `)}
             </div>
-        ` : j;
-		return k`
+        ` : A;
+		return O`
             <div class="ape-browser-enchant">
-                ${r.length > 1 ? s(R("browser.enchantment"), r.map((e) => ({
+                ${r.length > 1 ? s(L("browser.enchantment"), r.map((e) => ({
 			label: e.label,
 			active: e.id === t,
 			choose: { effectId: e.id }
-		}))) : j}
-                ${s(R("browser.enchant-owned"), i.map((e) => ({
+		}))) : A}
+                ${s(L("browser.enchant-owned"), i.map((e) => ({
 			label: e.name,
 			active: n?.itemId === e.id,
 			choose: { target: {
@@ -1678,7 +1702,7 @@ var mt = nt(pt), R = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), ht 
 				name: e.name
 			} }
 		})))}
-                ${s(R("browser.enchant-new"), a.map((e) => ({
+                ${s(L("browser.enchant-new"), a.map((e) => ({
 			label: e.name,
 			active: n?.uuid === e.uuid,
 			choose: { target: {
@@ -1687,49 +1711,49 @@ var mt = nt(pt), R = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), ht 
 			} }
 		})))}
                 <button type="button" class="ape-button ape-browser-apply" ?disabled="${!n || this._adding}" @click="${() => this._applyEnchantment(e)}">
-                    ${o ? game.i18n.format("action-pack-enhanced.browser.make", { name: o }) : R("browser.enchant-choose")}
+                    ${o ? game.i18n.format("action-pack-enhanced.browser.make", { name: o }) : L("browser.enchant-choose")}
                 </button>
             </div>
         `;
 	}
 	_renderDetails(e) {
 		let { item: t, description: n } = this._details;
-		if (t === void 0) return k`<div class="ape-item-summary"><i class="fas fa-spinner fa-spin"></i></div>`;
-		if (!t) return k`<div class="ape-item-summary">${R("warning.item-not-found")}</div>`;
+		if (t === void 0) return O`<div class="ape-item-summary"><i class="fas fa-spinner fa-spin"></i></div>`;
+		if (!t) return O`<div class="ape-item-summary">${L("warning.item-not-found")}</div>`;
 		let { duration: r, materials: i } = e.type === "spell" ? f(t) : {}, a = [...e.properties].map((e) => CONFIG.DND5E.itemProperties[e]?.label).filter(Boolean);
-		return k`
+		return O`
             <div class="ape-item-summary">
-                ${e.versions.length > 1 ? k`
-                    <div class="ape-browser-versions" role="group" aria-label="${R("browser.version")}">
-                        <span>${R("browser.version")}</span>
-                        ${e.versions.map((t) => k`
+                ${e.versions.length > 1 ? O`
+                    <div class="ape-browser-versions" role="group" aria-label="${L("browser.version")}">
+                        <span>${L("browser.version")}</span>
+                        ${e.versions.map((t) => O`
                             <button type="button" class="ape-button ${t.uuid === e.uuid ? "active" : ""}" aria-pressed="${t.uuid === e.uuid}"
-                                title="${CONFIG.DND5E.sourceBooks[t.source] ?? j}" @click="${() => this._pickVersion(t)}">${t.source || "?"}</button>
+                                title="${CONFIG.DND5E.sourceBooks[t.source] ?? A}" @click="${() => this._pickVersion(t)}">${t.source || "?"}</button>
                         `)}
                     </div>
-                ` : j}
-                ${e.enchantment ? this._renderEnchant(e) : j}
-                ${r ? k`<p><strong>${game.i18n.localize("DND5E.Duration")}:</strong> ${r}</p>` : j}
-                ${i ? k`<p><strong>${R("browser.materials")}:</strong> ${i}</p>` : j}
-                <div>${mt(n)}</div>
+                ` : A}
+                ${e.enchantment ? this._renderEnchant(e) : A}
+                ${r ? O`<p><strong>${game.i18n.localize("DND5E.Duration")}:</strong> ${r}</p>` : A}
+                ${i ? O`<p><strong>${L("browser.materials")}:</strong> ${i}</p>` : A}
+                <div>${ht(n)}</div>
                 <div class="ape-item-properties">
-                    ${a.map((e) => k`<span class="ape-tag">${e}</span>`)}
-                    <button type="button" class="ape-button" @click="${() => t.sheet.render(!0)}">${R("browser.open-sheet")}</button>
+                    ${a.map((e) => O`<span class="ape-tag">${e}</span>`)}
+                    <button type="button" class="ape-button" @click="${() => t.sheet.render(!0)}">${L("browser.open-sheet")}</button>
                 </div>
             </div>
         `;
 	}
 };
-customElements.define("ape-browser", yt);
+customElements.define("ape-browser", bt);
 // scripts/compendium-browser.js
-var bt = [
+var xt = [
 	"weapon",
 	"equipment",
 	"consumable",
 	"tool",
 	"loot",
 	"container"
-], xt = {
+], St = {
 	spell: [
 		"system.level",
 		"system.school",
@@ -1746,44 +1770,44 @@ var bt = [
 		"system.armor.value",
 		"system.activities"
 	]
-}, St = {
+}, Ct = {
 	weapon: "weaponTypes",
 	equipment: "equipmentTypes",
 	consumable: "consumableTypes",
 	tool: "toolTypes",
 	loot: "lootTypes"
-}, Ct = (e) => e?.label ?? e ?? "", wt = (e, t) => Ct(CONFIG.DND5E[St[e]]?.[t]), Tt = (e) => String(e ?? "").normalize("NFD").replace(/[̀-ͯ'’]/g, "").toLowerCase();
-function Et({ value: e, units: t } = {}) {
+}, wt = (e) => e?.label ?? e ?? "", Tt = (e, t) => wt(CONFIG.DND5E[Ct[e]]?.[t]), Et = (e) => String(e ?? "").normalize("NFD").replace(/[̀-ͯ'’]/g, "").toLowerCase();
+function Dt({ value: e, units: t } = {}) {
 	return t ? t in CONFIG.DND5E.rangeTypes ? CONFIG.DND5E.rangeTypes[t] : e ? `${e} ${CONFIG.DND5E.movementUnits?.[t]?.abbreviation ?? t}` : "" : "";
 }
-function Dt({ type: e, value: t } = {}) {
+function Ot({ type: e, value: t } = {}) {
 	if (!e) return "";
-	let n = Ct(CONFIG.DND5E.activityActivationTypes?.[e] ?? CONFIG.DND5E.abilityActivationTypes?.[e]) || e;
+	let n = wt(CONFIG.DND5E.activityActivationTypes?.[e] ?? CONFIG.DND5E.abilityActivationTypes?.[e]) || e;
 	return [
 		"minute",
 		"hour",
 		"day"
 	].includes(e) ? `${t || 1} ${n}` : n;
 }
-function Ot(e) {
+function kt(e) {
 	if (!e) return "";
 	let t = "";
 	e.custom?.enabled ? t = e.custom.formula : e.number && e.denomination && (t = `${e.number}d${e.denomination}${e.bonus ? ` + ${e.bonus}` : ""}`);
-	let n = Array.from(e.types ?? []).map((e) => Ct(CONFIG.DND5E.damageTypes?.[e]) || e);
+	let n = Array.from(e.types ?? []).map((e) => wt(CONFIG.DND5E.damageTypes?.[e]) || e);
 	return t ? [t, n.join("/")].filter(Boolean).join(" ") : "";
 }
-function kt(e) {
+function At(e) {
 	return e ? typeof e[Symbol.iterator] == "function" ? new Set(e) : new Set(Object.keys(e).filter((t) => e[t])) : /* @__PURE__ */ new Set();
 }
-function At(e) {
+function jt(e) {
 	let t = e.system ?? {}, n = {
 		uuid: e.uuid,
 		name: e.name,
 		img: e.img,
 		type: e.type,
-		search: Tt(e.name),
+		search: Et(e.name),
 		identifier: t.identifier || dnd5e.utils.formatIdentifier(e.name),
-		properties: kt(t.properties),
+		properties: At(t.properties),
 		source: t.source?.value || t.source?.custom || "",
 		rules: t.source?.rules || "",
 		isWorld: e.uuid.startsWith("Compendium.world.")
@@ -1798,7 +1822,7 @@ function At(e) {
 				"bonus",
 				"reaction"
 			].includes(e) ? e : "longer",
-			summary: [Dt(t.activation), Et(t.range)].filter(Boolean).join(", ")
+			summary: [Ot(t.activation), Dt(t.range)].filter(Boolean).join(", ")
 		});
 	}
 	let { value: r, denomination: i } = t.price ?? {}, a = CONFIG.DND5E.currencies[i], o = t.type?.value ?? "";
@@ -1810,26 +1834,26 @@ function At(e) {
 		attunement: !!t.attunement,
 		price: (Number(r) || 0) / (a?.conversion || 1),
 		summary: [
-			wt(e.type, o),
-			e.type === "weapon" ? Ot(t.damage?.base) : "",
+			Tt(e.type, o),
+			e.type === "weapon" ? kt(t.damage?.base) : "",
 			e.type === "equipment" && t.armor?.value ? `${game.i18n.localize("action-pack-enhanced.stat.ac")} ${t.armor.value}` : "",
 			r && a ? `${r} ${a.abbreviation ?? i}` : ""
 		].filter(Boolean).join(", ")
 	});
 }
-async function jt(e) {
+async function Mt(e) {
 	let t = (await dnd5e.applications.CompendiumBrowser.fetch(CONFIG.Item.documentClass, {
-		types: new Set(e === "spell" ? ["spell"] : bt),
+		types: new Set(e === "spell" ? ["spell"] : xt),
 		indexFields: /* @__PURE__ */ new Set([
 			"system.identifier",
 			"system.source",
 			"system.properties",
-			...xt[e]
+			...St[e]
 		])
-	})).map(At);
-	return await Mt(t.filter((e) => e.canEnchant)), t;
+	})).map(jt);
+	return await Nt(t.filter((e) => e.canEnchant)), t;
 }
-async function Mt(e) {
+async function Nt(e) {
 	await Promise.all(e.map(async (e) => {
 		try {
 			let t = await fromUuid(e.uuid);
@@ -1865,34 +1889,34 @@ async function Mt(e) {
 		}
 	}));
 }
-var Nt = [
+var Pt = [
 	"light",
 	"medium",
 	"heavy"
 ];
-function Pt(e, { type: t, subtype: n, properties: r }) {
+function Ft(e, { type: t, subtype: n, properties: r }) {
 	let { type: i, allowMagical: a, categories: o, properties: s } = e.enchantment.restrictions;
 	return t !== i || !a && r.has("mgc") || s.length && !s.some((e) => r.has(e)) ? !1 : o.length ? o.includes(n) : t === "weapon" ? ![
 		"natural",
 		"improv",
 		"siege"
-	].includes(n) : t === "equipment" && (!e.subtype || Nt.includes(e.subtype)) ? Nt.includes(n) : n === e.subtype;
+	].includes(n) : t === "equipment" && (!e.subtype || Pt.includes(e.subtype)) ? Pt.includes(n) : n === e.subtype;
 }
-function Ft(e, t) {
+function It(e, t) {
 	let n = {
 		weapon: CONFIG.DND5E.weaponIds,
 		equipment: {
 			...CONFIG.DND5E.armorIds,
 			...CONFIG.DND5E.shieldIds
 		}
-	}[e.type], r = (t) => !t.rarity && !t.properties.has("mgc") && !t.enchantment && t.rules === e.rules && Pt(e, t) && (!t.baseItem || !n || t.baseItem in n), i = (e) => e.baseItem || e.search.replace(/[,(].*/, "").trim().replace(/s$/, ""), a = (e, t) => (e.search.replace(/[^a-z]/g, "") === t ? 0 : 2e3) + (e.isWorld ? 1e3 : 0) + e.name.length + (e.source.startsWith("SRD") ? .5 : 0), o = /* @__PURE__ */ new Map();
+	}[e.type], r = (t) => !t.rarity && !t.properties.has("mgc") && !t.enchantment && t.rules === e.rules && Ft(e, t) && (!t.baseItem || !n || t.baseItem in n), i = (e) => e.baseItem || e.search.replace(/[,(].*/, "").trim().replace(/s$/, ""), a = (e, t) => (e.search.replace(/[^a-z]/g, "") === t ? 0 : 2e3) + (e.isWorld ? 1e3 : 0) + e.name.length + (e.source.startsWith("SRD") ? .5 : 0), o = /* @__PURE__ */ new Map();
 	for (let e of t.filter(r)) {
 		let t = i(e), n = o.get(t);
 		(!n || a(e, t) < a(n, t)) && o.set(t, e);
 	}
 	return [...o.values()].sort((e, t) => e.name.localeCompare(t.name, game.i18n.lang));
 }
-var It = class extends foundry.applications.api.ApplicationV2 {
+var Lt = class extends foundry.applications.api.ApplicationV2 {
 	static DEFAULT_OPTIONS = {
 		id: "ape-browser-window",
 		window: {
@@ -1926,20 +1950,20 @@ var It = class extends foundry.applications.api.ApplicationV2 {
 	_replaceHTML(e, t) {
 		t.replaceChildren(e);
 	}
-}, z = null;
-async function Lt(e, t, n) {
-	if (z?.rendered) {
-		if (z.actor === e && z.category === t) return z.bringToFront();
-		await z.close({ animate: !1 });
+}, R = null;
+async function Rt(e, t, n) {
+	if (R?.rendered) {
+		if (R.actor === e && R.category === t) return R.bringToFront();
+		await R.close({ animate: !1 });
 	}
-	z = new It({
+	R = new Lt({
 		actor: e,
 		category: t,
 		api: n
-	}), await z.render({ force: !0 });
+	}), await R.render({ force: !0 });
 }
 // scripts/premium/premium-config.js
-var B = Object.freeze({
+var z = Object.freeze({
 	patreon: {
 		clientId: "h8DeKFx_s9YWM1IIUqD1eBqc9toW3FqxBzs2Z9tg2P3n_ScxT9agAuKFTNG2gRkf",
 		redirectUri: "https://www.dungeonsandderps.com/patreon/callback.php",
@@ -1955,19 +1979,19 @@ var B = Object.freeze({
 		maxAttempts: 20
 	},
 	featureId: "spell-inventory-management"
-}), V = "action-pack-enhanced", Rt = "patreon-auth-data", zt = "patreon-gm-entitlement", H = new class {
+}), zt = "action-pack-enhanced", Bt = "patreon-auth-data", Vt = "patreon-gm-entitlement", B = new class {
 	constructor() {
 		this._entitlements = {};
 	}
 	getAuthData() {
-		return game.settings.get(V, Rt);
+		return game.settings.get(zt, Bt);
 	}
 	isAuthenticated() {
 		let e = this.getAuthData();
 		return !!(e && e.authenticated && e.state);
 	}
 	can(e) {
-		return game.user.isGM ? !!this._entitlements[e] : !!game.settings.get(V, zt)?.entitlements?.[e];
+		return game.user.isGM ? !!this._entitlements[e] : !!game.settings.get(zt, Vt)?.entitlements?.[e];
 	}
 	async require(e, { revalidate: t = !1 } = {}) {
 		return !t && this.can(e) ? !0 : (await this.refresh({ force: t }), this.can(e));
@@ -1980,7 +2004,7 @@ var B = Object.freeze({
 		}
 		let t = this.getAuthData();
 		try {
-			let e = await fetch(`${B.backend.entitlementsUrl}?state=${encodeURIComponent(t.state)}`);
+			let e = await fetch(`${z.backend.entitlementsUrl}?state=${encodeURIComponent(t.state)}`);
 			if (!e.ok) throw Error(`Entitlement check failed: ${e.status}`);
 			let n = await e.json();
 			this._entitlements = n?.entitlements ?? {};
@@ -1990,17 +2014,17 @@ var B = Object.freeze({
 		await this._publishToTable();
 	}
 	async _publishToTable() {
-		let e = game.settings.get(V, zt), t = {
+		let e = game.settings.get(zt, Vt), t = {
 			entitlements: this._entitlements,
 			tier: this.getAuthData()?.tier ?? null,
 			updatedAt: Date.now()
 		};
-		(JSON.stringify(e?.entitlements ?? {}) !== JSON.stringify(t.entitlements) || (e?.tier ?? null) !== t.tier) && await game.settings.set(V, zt, t);
+		(JSON.stringify(e?.entitlements ?? {}) !== JSON.stringify(t.entitlements) || (e?.tier ?? null) !== t.tier) && await game.settings.set(zt, Vt, t);
 	}
 	async clear() {
 		this._entitlements = {}, game.user.isGM && await this._publishToTable();
 	}
-}(), Bt = class {
+}(), Ht = class {
 	constructor() {
 		this.masteryRules = {
 			Fighter: {
@@ -2203,6 +2227,21 @@ var B = Object.freeze({
 	}
 	async updateXP(e, t) {
 		if (e) return e.update({ "system.details.xp.value": t });
+	}
+	async updateCurrency(e, t, n) {
+		if (e && t in (e.system.currency ?? {})) return e.update({ [`system.currency.${t}`]: Math.max(0, Math.floor(Number(n) || 0)) });
+	}
+	async consolidateCurrency(e) {
+		let t = { ...e?.system.currency ?? {} }, n = CONFIG.DND5E.currencies, r = !1;
+		for (let [e, i] of [
+			["cp", "sp"],
+			["sp", "gp"],
+			["ep", "gp"]
+		]) {
+			let a = n[e]?.conversion / n[i]?.conversion;
+			!(e in t) || !(i in t) || !Number.isInteger(a) || t[e] < a || (t[i] += Math.floor(t[e] / a), t[e] %= a, r = !0);
+		}
+		if (r) return e.update({ "system.currency": t });
 	}
 	async shortRest(e) {
 		if (e) return e.shortRest();
@@ -2443,10 +2482,10 @@ var B = Object.freeze({
 		if (e) return e.concentration?.effects?.size ? e.endConcentration() : e.toggleStatusEffect("concentrating", { active: !1 });
 	}
 	_checkManageAccess() {
-		return H.can(B.featureId) ? !0 : (ui.notifications.warn(game.i18n.localize("action-pack-enhanced.warning.premium-locked")), !1);
+		return B.can(z.featureId) ? !0 : (ui.notifications.warn(game.i18n.localize("action-pack-enhanced.warning.premium-locked")), !1);
 	}
 	async addItemFromCompendium(e, t) {
-		if (e && this._checkManageAccess()) return Lt(e, t, this);
+		if (e && this._checkManageAccess()) return Rt(e, t, this);
 	}
 	async addCompendiumItem(e, t, n) {
 		if (!this._checkManageAccess()) return null;
@@ -2531,7 +2570,7 @@ var B = Object.freeze({
 	}
 };
 // scripts/settings.js
-function Vt(e) {
+function Ut(e) {
 	let { updateTray: t, updateTrayState: n, resetScroll: r } = e, i = !!game.modules.get("dnd5e-spellpoints")?.active;
 	function a() {
 		return game.settings.get("action-pack-enhanced", "tray-display") === "always";
@@ -2605,6 +2644,11 @@ function Vt(e) {
 		config: !1,
 		default: {},
 		type: Object
+	}), game.settings.register("action-pack-enhanced", "announced-version", {
+		scope: "world",
+		config: !1,
+		default: "",
+		type: String
 	}), game.settings.register("action-pack-enhanced", "browser-sources", {
 		scope: "client",
 		config: !1,
@@ -3189,43 +3233,66 @@ function Vt(e) {
 	});
 }
 // scripts/version-check.js
-var Ht = "action-pack-enhanced", Ut = "https://www.dungeonsandderps.com/foundry-modules/update-check.php?module=action-pack-enhanced", Wt = 5e3, Gt = new class {
+var V = "action-pack-enhanced", Wt = "https://www.dungeonsandderps.com/foundry-modules/update-check.php?module=action-pack-enhanced", Gt = 5e3, Kt = "https://github.com/averagejoe77/action-pack-enhanced/blob/main/CHANGELOG.md", H = new class {
 	constructor() {
 		this.installedVersion = null, this.latestVersion = null, this.hasUpdate = !1, this.checked = !1;
 	}
 	async check() {
 		if (this.checked) return;
 		this.checked = !0;
-		let e = game.modules.get(Ht);
+		let e = game.modules.get(V);
 		if (this.installedVersion = e?.version ?? null, this.installedVersion) try {
-			let e = await fetch(Ut, {
+			let e = await fetch(Wt, {
 				cache: "no-store",
-				signal: AbortSignal.timeout(Wt)
+				signal: AbortSignal.timeout(Gt)
 			});
 			if (!e.ok) return;
 			let t = await e.json();
 			if (this.latestVersion = t.version ?? null, !this.latestVersion) return;
 			this.hasUpdate = foundry.utils.isNewerVersion(this.latestVersion, this.installedVersion);
 		} catch (e) {
-			console.warn(`${Ht} | version check failed`, e);
+			console.warn(`${V} | version check failed`, e);
 		}
 	}
-}(), U = "action-pack-enhanced", Kt = "https://www.dungeonsandderps.com/foundry-modules/analytics/usage-ping.php", qt = 18e5, Jt = 1, Yt = [
+	async announce() {
+		if (!this.hasUpdate || !game.user.can("SETTINGS_MODIFY") || game.settings.get(V, "announced-version") === this.latestVersion) return;
+		let e = (e, t) => foundry.utils.escapeHTML(game.i18n.format(`${V}.version.${e}`, t));
+		try {
+			await game.settings.set(V, "announced-version", this.latestVersion), await ChatMessage.implementation.create({
+				speaker: { alias: game.modules.get(V).title },
+				whisper: game.users.filter((e) => e.isGM).map((e) => e.id),
+				content: `
+                    <div class="ape-update-card">
+                        <h3>${e("update-title")}</h3>
+                        <p class="ape-update-versions">
+                            <span>v${foundry.utils.escapeHTML(this.installedVersion)}</span>
+                            <i class="fas fa-arrow-right" inert></i>
+                            <strong>v${foundry.utils.escapeHTML(this.latestVersion)}</strong>
+                        </p>
+                        <p>${e("update-hint")}</p>
+                        <a class="ape-update-link" href="${Kt}" target="_blank" rel="noopener">${e("whats-new")}</a>
+                    </div>`
+			});
+		} catch (e) {
+			console.warn(`${V} | could not announce the new version`, e);
+		}
+	}
+}(), U = "action-pack-enhanced", qt = "https://www.dungeonsandderps.com/foundry-modules/analytics/usage-ping.php", Jt = 18e5, Yt = 1, Xt = [
 	"vtt.dungeonsandderps.com",
 	"vtt.mondarth.com",
 	"vtt-dev.mondarth.com"
-], Xt = null;
-function Zt() {
-	if (Yt.includes(window.location.hostname.toLowerCase())) return !1;
+], Zt = null;
+function Qt() {
+	if (Xt.includes(window.location.hostname.toLowerCase())) return !1;
 	try {
 		return game.settings.get(U, "usageTelemetry") === !0;
 	} catch {
 		return !1;
 	}
 }
-function Qt(e, t) {
+function $t(e, t) {
 	return JSON.stringify({
-		v: Jt,
+		v: Yt,
 		id: t,
 		module_id: U,
 		event: e,
@@ -3236,42 +3303,42 @@ function Qt(e, t) {
 		language: game.i18n?.lang ?? "unknown"
 	});
 }
-function $t(e, t) {
+function en(e, t) {
 	try {
-		let n = new Blob([Qt(e, t)], { type: "text/plain" });
-		navigator.sendBeacon(Kt, n);
+		let n = new Blob([$t(e, t)], { type: "text/plain" });
+		navigator.sendBeacon(qt, n);
 	} catch (e) {
 		console.debug("Action Pack Enhanced | Telemetry beacon skipped.", e);
 	}
 }
-async function en() {
+async function tn() {
 	let e = game.settings.get(U, "instanceId");
 	return e || (e = foundry.utils.randomID(16), await game.settings.set(U, "instanceId", e)), e;
 }
-function tn() {
+function nn() {
 	Hooks.once("ready", async () => {
-		if (!Zt() || game.users.activeGM !== game.user) return;
-		let e = await en();
-		$t("session-start", e), Xt = window.setInterval(() => {
-			Zt() && $t("heartbeat", e);
-		}, qt), window.addEventListener("pagehide", () => {
-			Xt && window.clearInterval(Xt), Zt() && $t("session-end", e);
+		if (!Qt() || game.users.activeGM !== game.user) return;
+		let e = await tn();
+		en("session-start", e), Zt = window.setInterval(() => {
+			Qt() && en("heartbeat", e);
+		}, Jt), window.addEventListener("pagehide", () => {
+			Zt && window.clearInterval(Zt), Qt() && en("session-end", e);
 		}, { once: !0 });
 	});
 }
 // scripts/target-picker.js
-var nn = (e) => game.i18n.localize(`action-pack-enhanced.targeting.${e}`), W = null, rn = null;
-function an(e) {
+var rn = (e) => game.i18n.localize(`action-pack-enhanced.targeting.${e}`), W = null, an = null;
+function on(e) {
 	let t = (canvas.tokens?.placeables ?? []).filter((t) => t.visible && !t.isPreview && !t.document.isSecret && t.bounds.contains(e.x, e.y));
 	return t.sort((e, t) => e.bounds.width * e.bounds.height - t.bounds.width * t.bounds.height || (t.document.elevation ?? 0) - (e.document.elevation ?? 0) || (t.document.sort ?? 0) - (e.document.sort ?? 0)), t[0] ?? null;
 }
-function on(e) {
-	return e.target?.id !== "board" || !canvas.ready ? null : an(canvas.canvasCoordinatesFromClient({
+function sn(e) {
+	return e.target?.id !== "board" || !canvas.ready ? null : on(canvas.canvasCoordinatesFromClient({
 		x: e.clientX,
 		y: e.clientY
 	}));
 }
-function sn(e, { showName: t = !0 } = {}) {
+function cn(e, { showName: t = !0 } = {}) {
 	if (!e) {
 		W?.remove(), W = null;
 		return;
@@ -3293,7 +3360,7 @@ function sn(e, { showName: t = !0 } = {}) {
 	let c = t && (e.document.isOwner || [CONST.TOKEN_DISPLAY_MODES.HOVER, CONST.TOKEN_DISPLAY_MODES.ALWAYS].includes(e.document.displayName));
 	W.firstChild.textContent = c ? e.document.name : "";
 }
-var cn = class {
+var ln = class {
 	constructor(e, { max: t, canExceed: n, token: r, onUse: i }) {
 		Object.assign(this, {
 			item: e,
@@ -3305,12 +3372,12 @@ var cn = class {
 			capture: !0,
 			signal: this.abort.signal
 		});
-		a("pointerdown", (e) => this._onPointerDown(e)), a("pointermove", (e) => sn(on(e), { showName: !1 })), a("keydown", (e) => this._onKeyDown(e)), this.hooks = [["targetToken", Hooks.on("targetToken", () => this.render())], ["canvasTearDown", Hooks.on("canvasTearDown", () => this.close())]], this.render();
+		a("pointerdown", (e) => this._onPointerDown(e)), a("pointermove", (e) => cn(sn(e), { showName: !1 })), a("keydown", (e) => this._onKeyDown(e)), this.hooks = [["targetToken", Hooks.on("targetToken", () => this.render())], ["canvasTearDown", Hooks.on("canvasTearDown", () => this.close())]], this.render();
 	}
 	_onPointerDown(e) {
 		if (e.button !== 0 || e.target?.id !== "board") return;
 		e.preventDefault(), e.stopImmediatePropagation();
-		let t = on(e);
+		let t = sn(e);
 		if (!t) return;
 		let n = game.user.targets;
 		if (this.max === 1 && !this.canExceed) return canvas.tokens.setTargets([t.id]), this.use();
@@ -3326,41 +3393,41 @@ var cn = class {
 		this.close(), canvas.tokens.setTargets(this.previous);
 	}
 	close() {
-		this.abort.abort(), this.hooks.forEach(([e, t]) => Hooks.off(e, t)), this.element.remove(), sn(null), rn === this && (rn = null);
+		this.abort.abort(), this.hooks.forEach(([e, t]) => Hooks.off(e, t)), this.element.remove(), cn(null), an === this && (an = null);
 	}
 	render() {
 		let e = game.user.targets.size, t = this.max === 1 && !this.canExceed, n = Number.isFinite(this.max) ? ` / ${this.max}` : "";
-		$e(k`
+		et(O`
             <img src="${this.item.img}" alt="">
             <div class="ape-picker-text">
                 <b>${this.item.name}</b>
-                <span>${nn(t ? "pick-one" : "pick-several")}</span>
-                ${this.canExceed && e > this.max ? k`<span class="ape-picker-over">${nn("needs-higher-slot")}</span>` : j}
+                <span>${rn(t ? "pick-one" : "pick-several")}</span>
+                ${this.canExceed && e > this.max ? O`<span class="ape-picker-over">${rn("needs-higher-slot")}</span>` : A}
             </div>
-            ${t ? j : k`<b class="ape-picker-count ${e > this.max ? "is-over" : ""}" title="${nn("targets")}"><i class="fas fa-bullseye"></i> ${e}${n}</b>`}
-            <button type="button" class="ape-button active" title="Enter" @click="${() => this.use()}">${nn(e ? "use" : "use-without")}</button>
+            ${t ? A : O`<b class="ape-picker-count ${e > this.max ? "is-over" : ""}" title="${rn("targets")}"><i class="fas fa-bullseye"></i> ${e}${n}</b>`}
+            <button type="button" class="ape-button active" title="Enter" @click="${() => this.use()}">${rn(e ? "use" : "use-without")}</button>
             <button type="button" class="ape-button" title="Esc" @click="${() => this.cancel()}">${game.i18n.localize("Cancel")}</button>
         `, this.element);
 	}
 };
-function ln(e, t) {
-	rn?.cancel(), rn = new cn(e, t);
+function un(e, t) {
+	an?.cancel(), an = new ln(e, t);
 }
 // scripts/drag-target.js
-var un = "ActionPackItem", dn = null;
-function fn(e, t) {
+var dn = "ActionPackItem", fn = null;
+function pn(e, t) {
 	e.stopPropagation(), e.dataTransfer.setData("text/plain", JSON.stringify({
-		type: un,
+		type: dn,
 		uuid: t.uuid,
 		actionPack: !0
 	}));
 	let n = e.currentTarget.querySelector(".ape-item-icon");
-	n && e.dataTransfer.setDragImage(n, n.offsetWidth / 2, n.offsetHeight / 2), dn = t;
+	n && e.dataTransfer.setDragImage(n, n.offsetWidth / 2, n.offsetHeight / 2), fn = t;
 }
-function pn() {
-	dn = null, sn(null);
+function mn() {
+	fn = null, cn(null);
 }
-var mn = {
+var hn = {
 	"magic-missile": (e) => e.system.level + 2,
 	"scorching-ray": (e) => e.system.level + 1,
 	"eldritch-blast": (e) => {
@@ -3372,20 +3439,20 @@ var mn = {
 		].filter((e) => t >= e).length;
 	}
 };
-function hn(e, t) {
+function gn(e, t) {
 	let n = e.system.level;
 	return e.type !== "spell" || !n || ![e, ...t].some((t) => {
 		let n = t === e ? e._source?.system?.target : t._source?.target;
 		return /@(item\.level|scaling)/.test(n?.affects?.count ?? "");
-	}) && !mn[e.system.identifier] ? !1 : Object.values(e.actor?.system.spells ?? {}).some((e) => e.value > 0 && e.level > n);
+	}) && !hn[e.system.identifier] ? !1 : Object.values(e.actor?.system.spells ?? {}).some((e) => e.value > 0 && e.level > n);
 }
-function gn(e) {
-	let t = Array.from(e.system?.activities ?? []).filter((e) => e.canUse !== !1), n = (e) => e.target?.affects?.type === "self" || e.range?.units === "self" && !e.target?.affects?.type && !e.target?.template?.type, r = t.map((e) => Number(e.target?.affects?.count)).filter((e) => e > 0), i = t[0], a = !!i && !n(i) && !i.target?.affects?.count && !i.target?.template?.type, o = !!i?.target?.affects?.type, s = e.type === "spell", c = s ? mn[e.system.identifier]?.(e) : null, l = !c && a && (o || s && [
+function _n(e) {
+	let t = Array.from(e.system?.activities ?? []).filter((e) => e.canUse !== !1), n = (e) => e.target?.affects?.type === "self" || e.range?.units === "self" && !e.target?.affects?.type && !e.target?.template?.type, r = t.map((e) => Number(e.target?.affects?.count)).filter((e) => e > 0), i = t[0], a = !!i && !n(i) && !i.target?.affects?.count && !i.target?.template?.type, o = !!i?.target?.affects?.type, s = e.type === "spell", c = s ? hn[e.system.identifier]?.(e) : null, l = !c && a && (o || s && [
 		"attack",
 		"save",
 		"damage",
 		"heal"
-	].includes(i.type)), u = c ?? (l ? 1e400 : Math.max(1, ...r)), d = Number.isFinite(u) && hn(e, t);
+	].includes(i.type)), u = c ?? (l ? 1e400 : Math.max(1, ...r)), d = Number.isFinite(u) && gn(e, t);
 	return {
 		self: t.length > 0 && t.every(n),
 		area: t.some((e) => !!e.target?.template?.type),
@@ -3394,15 +3461,15 @@ function gn(e) {
 		pick: d || u > 1 && (Number.isFinite(u) || s)
 	};
 }
-function _n(e, t, n, r) {
+function vn(e, t, n, r) {
 	if (t.type !== "ActionPackItem" || !t.uuid) return;
-	pn();
+	mn();
 	let i = fromUuidSync(t.uuid);
 	if (!i) return ui.notifications.warn(game.i18n.localize("action-pack-enhanced.warning.item-not-found")), !1;
-	let { self: a, area: o, max: s, canExceed: c, pick: l } = gn(i), u = () => r.rollItem(i, n);
+	let { self: a, area: o, max: s, canExceed: c, pick: l } = _n(i), u = () => r.rollItem(i, n);
 	if (a) return u(), !1;
-	let d = an(t);
-	if (!o && (l || !d)) return ln(i, {
+	let d = on(t);
+	if (!o && (l || !d)) return un(i, {
 		max: s,
 		canExceed: c,
 		token: d,
@@ -3411,15 +3478,15 @@ function _n(e, t, n, r) {
 	let { targets: f } = game.user;
 	return d && (!f.has(d) || f.size > s) && e.tokens.setTargets([d.id], { mode: f.size < s ? "acquire" : "replace" }), u(), !1;
 }
-function vn(e) {
-	dn && sn(gn(dn).self ? null : on(e));
-}
 function yn(e) {
-	document.addEventListener("dragstart", pn, { capture: !0 }), document.addEventListener("dragover", vn), document.addEventListener("dragend", pn), Hooks.on("dropCanvasData", (t, n, r) => _n(t, n, r, e()));
+	fn && cn(_n(fn).self ? null : sn(e));
+}
+function bn(e) {
+	document.addEventListener("dragstart", mn, { capture: !0 }), document.addEventListener("dragover", yn), document.addEventListener("dragend", mn), Hooks.on("dropCanvasData", (t, n, r) => vn(t, n, r, e()));
 }
 // scripts/token-highlight.js
-var bn = 0xffe27a, xn = null, G = /* @__PURE__ */ new Map();
-function Sn(e) {
+var xn = 0xffe27a, Sn = null, G = /* @__PURE__ */ new Map();
+function Cn(e) {
 	let t = G.get(e);
 	(!t || t.destroyed) && (t = new PIXI.Graphics(), t.eventMode = "none", G.set(e, e.addChildAt(t, 0)));
 	let n = canvas.dimensions.uiScale ?? 1, r = (r, i, a) => {
@@ -3431,55 +3498,55 @@ function Sn(e) {
 			join: PIXI.LINE_JOIN.MITER
 		}), t.drawShape(e.shape);
 	};
-	t.clear(), r(11, 0, .9), r(5, bn, 1);
+	t.clear(), r(11, 0, .9), r(5, xn, 1);
 }
-function Cn(e) {
-	xn = e;
+function wn(e) {
+	Sn = e;
 	let t = e ? canvas.tokens?.controlled.filter((t) => t.actor === e) ?? [] : [];
 	for (let [e, n] of G) t.includes(e) || (n.destroyed || n.destroy(), G.delete(e));
-	for (let e of t) e.shape && Sn(e);
+	for (let e of t) e.shape && Cn(e);
 }
-function wn() {
+function Tn() {
 	Hooks.on("refreshToken", (e, t) => {
-		xn && e.actor === xn && e.controlled && e.shape && (t.refreshShape || !G.has(e) || G.get(e).destroyed) && Sn(e);
+		Sn && e.actor === Sn && e.controlled && e.shape && (t.refreshShape || !G.has(e) || G.get(e).destroyed) && Cn(e);
 	});
 }
 // scripts/rest-masteries.js
-var Tn = "action-pack-enhanced.masteries", En = /* @__PURE__ */ new Set(), Dn = Promise.resolve();
-function On(e, t) {
-	En.has(t.uuid) || (En.add(t.uuid), Dn = Dn.then(() => e.promptMasterySelection(t)).catch((e) => console.error("action-pack-enhanced | Could not update weapon masteries", e)).finally(() => En.delete(t.uuid)));
+var En = "action-pack-enhanced.masteries", Dn = /* @__PURE__ */ new Set(), On = Promise.resolve();
+function kn(e, t) {
+	Dn.has(t.uuid) || (Dn.add(t.uuid), On = On.then(() => e.promptMasterySelection(t)).catch((e) => console.error("action-pack-enhanced | Could not update weapon masteries", e)).finally(() => Dn.delete(t.uuid)));
 }
-function kn(e) {
+function An(e) {
 	let t = game.users.filter((e) => e.active && !e.isGM);
 	return t.find((t) => t.character?.uuid === e.uuid) ?? t.find((t) => e.testUserPermission(t, "OWNER"));
 }
-function An(e) {
-	CONFIG.queries[Tn] = async ({ uuid: t }) => {
+function jn(e) {
+	CONFIG.queries[En] = async ({ uuid: t }) => {
 		let r = await fromUuid(t);
-		return !r?.isOwner || !n(r) ? !1 : (On(e(), r), !0);
+		return !r?.isOwner || !n(r) ? !1 : (kn(e(), r), !0);
 	}, Hooks.on("dnd5e.restCompleted", async (t, r) => {
 		if (r.type !== "long" || !n(t)) return;
-		let i = game.user.isGM ? kn(t) : null;
+		let i = game.user.isGM ? An(t) : null;
 		if (i) try {
-			if (await i.query(Tn, { uuid: t.uuid }, { timeout: 1e4 })) return;
+			if (await i.query(En, { uuid: t.uuid }, { timeout: 1e4 })) return;
 		} catch (e) {
 			console.warn(`action-pack-enhanced | Could not ask ${i.name} for weapon masteries`, e);
 		}
-		On(e(), t);
+		kn(e(), t);
 	});
 }
 // node_modules/lit-html/directives/keyed.js
-var jn = nt(class extends rt {
+var Mn = rt(class extends it {
 	constructor() {
-		super(...arguments), this.key = j;
+		super(...arguments), this.key = A;
 	}
 	render(e, t) {
 		return this.key = e, t;
 	}
 	update(e, [t, n]) {
-		return t !== this.key && (ct(e), this.key = t), n;
+		return t !== this.key && (lt(e), this.key = t), n;
 	}
-}), Mn = [{
+}), Nn = [{
 	name: "Elf",
 	type: "Elf Lineage",
 	values: [
@@ -3495,7 +3562,7 @@ var jn = nt(class extends rt {
 		"Chthonic",
 		"Infernal"
 	]
-}], K = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), Nn = class extends F {
+}], K = (e) => game.i18n.localize(`action-pack-enhanced.${e}`), Pn = class extends P {
 	static properties = {
 		item: {
 			type: Object,
@@ -3554,20 +3621,20 @@ var jn = nt(class extends rt {
 		return `${n ? game.i18n.localize(n) : e.ammunition.type}: ${t}`;
 	}
 	render() {
-		if (!this.item) return j;
+		if (!this.item) return A;
 		let e = this.item, n = e.system, i = e.type === "spell", a = this.traySize === "large", o = this.traySize === "small", u = n.rarity || "", d = t(e), f = [];
 		d.has("bonus") && f.push(K("tag.bonus")), d.has("reaction") && f.push(K("tag.reaction"));
 		let p = [];
 		n.properties?.has("ritual") && p.push(K("tag.ritual")), n.properties?.has("concentration") && p.push(K("tag.concentration"));
 		let m = this._getMastery(), h = this._getAmmo(), g = [];
 		a || g.push(...f, ...p, m?.active ? m.label : null), o || g.push(l(e)), h && g.push(h);
-		let ee = g.filter(Boolean).join(", "), _ = i && n.prepared === 0, te = _ && c(e, s(e.actor)), ne = _ && !te && !this.manage, re = this.uses && (!i || n.method === "innate"), ie = e.type === "equipment" && (n.identified && n.identifier === "shield" || e.name.includes("Shield")), ae = (e.type === "weapon" || ie) && !n.equipped && e.name !== "Unarmed Strike", oe = n.quantity !== void 0, v = i && n.method === "spell" && n.prepared !== 2, y = (["weapon", "equipment"].includes(e.type) || !!n.attunement) && e.name !== "Unarmed Strike", se = this.manage && (a ? y : oe || o && v), ce = game.i18n.format("action-pack-enhanced.ui.use-item", { item: e.name });
-		return k`
+		let ee = g.filter(Boolean).join(", "), te = i && n.prepared === 0, _ = te && c(e, s(e.actor)), ne = te && !_ && !this.manage, re = this.uses && (!i || n.method === "innate"), ie = e.type === "equipment" && (n.identified && n.identifier === "shield" || e.name.includes("Shield")), ae = (e.type === "weapon" || ie) && !n.equipped && e.name !== "Unarmed Strike", oe = n.quantity !== void 0, v = i && n.method === "spell" && n.prepared !== 2, y = (["weapon", "equipment"].includes(e.type) || !!n.attunement) && e.name !== "Unarmed Strike", se = this.manage && (a ? y : oe || o && v), ce = game.i18n.format("action-pack-enhanced.ui.use-item", { item: e.name });
+		return O`
             <div class="ape-item-row ${ne ? "is-dimmed" : ""} ${se ? "is-stacked" : ""}"
                     draggable="true"
                     title="${ne ? K("flag.unprepared-title") : ""}"
-                    @dragstart="${(t) => fn(t, e)}"
-                    @dragend="${pn}">
+                    @dragstart="${(t) => pn(t, e)}"
+                    @dragend="${mn}">
                 <div class="ape-item-icon ${u}" role="button" tabindex="0"
                         title="${ce}. ${K("drag-to-target")}${r(e).length > 1 ? `. ${K("ui.choose-activity")}` : ""}" aria-label="${ce}"
                         @click="${this._onRoll}"
@@ -3580,44 +3647,44 @@ var jn = nt(class extends rt {
                         @click="${this._onToggleExpand}"
                         @keydown="${(e) => this._onKey(e, this._onToggleExpand)}">
                     <span class="ape-item-title ${u}" title="${e.name}">${e.name}</span>
-                    ${ee ? k`<span class="ape-item-sub">${ee}</span>` : j}
+                    ${ee ? O`<span class="ape-item-sub">${ee}</span>` : A}
                 </div>
                 ${this.manage ? this._renderManage({
 			hasQuantity: oe,
 			canToggleEquipped: y,
 			canTogglePrepared: v,
-			isUnprepared: _,
-			isRitualAdept: te
-		}) : k`
-                    ${a && p.length ? k`<span class="ape-item-flags">${p.join(", ")}</span>` : j}
-                    ${a ? f.map((e) => k`<span class="ape-tag">${e}</span>`) : j}
-                    ${a && m ? k`<span class="ape-tag ${m.active ? "" : "is-inactive"}">${m.label}</span>` : j}
-                    ${e.hasRecharge ? this._renderRecharge() : j}
-                    ${re ? k`<span class="ape-item-uses">${this.uses.available}${this.uses.maximum ? `/${this.uses.maximum}` : ""}</span>` : j}
-                    ${ae ? k`<button type="button" class="ape-button" title="${K("flag.unequipped-title")}" @click="${this._onEquip}">${K("flag.unequipped")}</button>` : j}
+			isUnprepared: te,
+			isRitualAdept: _
+		}) : O`
+                    ${a && p.length ? O`<span class="ape-item-flags">${p.join(", ")}</span>` : A}
+                    ${a ? f.map((e) => O`<span class="ape-tag">${e}</span>`) : A}
+                    ${a && m ? O`<span class="ape-tag ${m.active ? "" : "is-inactive"}">${m.label}</span>` : A}
+                    ${e.hasRecharge ? this._renderRecharge() : A}
+                    ${re ? O`<span class="ape-item-uses">${this.uses.available}${this.uses.maximum ? `/${this.uses.maximum}` : ""}</span>` : A}
+                    ${ae ? O`<button type="button" class="ape-button" title="${K("flag.unequipped-title")}" @click="${this._onEquip}">${K("flag.unequipped")}</button>` : A}
                 `}
             </div>
-            ${this.expanded ? k`
+            ${this.expanded ? O`
                 <div class="ape-item-summary">
                     ${this._renderItemDetails()}
-                    ${this.description ? k`<div>${mt(this.description.description)}</div>` : k`<i class="fas fa-spinner fa-spin"></i>`}
+                    ${this.description ? O`<div>${ht(this.description.description)}</div>` : O`<i class="fas fa-spinner fa-spin"></i>`}
                     <div class="ape-item-properties">${this._renderItemProperties()}</div>
                 </div>
-            ` : j}
+            ` : A}
         `;
 	}
 	_renderRecharge() {
-		if (!this.item.isOnCooldown) return k`<span class="ape-item-uses"><i class="fas fa-bolt"></i></span>`;
+		if (!this.item.isOnCooldown) return O`<span class="ape-item-uses"><i class="fas fa-bolt"></i></span>`;
 		let e = this.item.system.uses?.recovery?.find((e) => e.period === "recharge")?.formula;
-		return k`<button type="button" class="ape-button" @click="${this._onRecharge}"><i class="fas fa-dice-six"></i> ${e}+</button>`;
+		return O`<button type="button" class="ape-button" @click="${this._onRecharge}"><i class="fas fa-dice-six"></i> ${e}+</button>`;
 	}
 	_renderManage({ hasQuantity: e, canToggleEquipped: t, canTogglePrepared: n, isUnprepared: r, isRitualAdept: i }) {
-		let { equipped: a, attuned: o, attunement: s } = this.item.system, c = (e, t, n, r) => k`
+		let { equipped: a, attuned: o, attunement: s } = this.item.system, c = (e, t, n, r) => O`
             <button type="button" class="ape-button ape-toggle ${e ? "is-on" : ""}" aria-pressed="${!!e}" @click="${r}">
                 ${game.i18n.localize(e ? t : n)}
             </button>
-        `, l = this.item.system.quantity, u = r ? i ? "manage.ritual-adept-toggle-title" : "manage.unprepared-toggle-title" : "manage.prepared-title", d = k`
-            ${e ? k`
+        `, l = this.item.system.quantity, u = r ? i ? "manage.ritual-adept-toggle-title" : "manage.unprepared-toggle-title" : "manage.prepared-title", d = O`
+            ${e ? O`
                 <span class="ape-item-quantity" title="${K("manage.quantity-title")}">
                     <button type="button" class="ape-button" aria-label="-1" ?disabled="${l <= 0}" @click="${() => this.api.updateItemQuantity(this.item, l - 1)}">−</button>
                     <input type="text" inputmode="numeric" aria-label="${K("manage.quantity-title")}" .value="${String(l)}"
@@ -3627,18 +3694,18 @@ var jn = nt(class extends rt {
                         @change="${(e) => this.api.updateItemQuantity(this.item, parseInt(e.target.value))}">
                     <button type="button" class="ape-button" aria-label="+1" @click="${() => this.api.updateItemQuantity(this.item, l + 1)}">+</button>
                 </span>
-            ` : j}
-            ${t ? c(a, "DND5E.Equipped", "DND5E.ContextMenuActionEquip", () => this.api.toggleEquipped(this.item)) : j}
-            ${t && s ? c(o, "DND5E.Attuned", "DND5E.ContextMenuActionAttune", () => this.api.toggleAttuned(this.item)) : j}
-            ${n ? k`
+            ` : A}
+            ${t ? c(a, "DND5E.Equipped", "DND5E.ContextMenuActionEquip", () => this.api.toggleEquipped(this.item)) : A}
+            ${t && s ? c(o, "DND5E.Attuned", "DND5E.ContextMenuActionAttune", () => this.api.toggleAttuned(this.item)) : A}
+            ${n ? O`
                 <button type="button" class="ape-button ape-toggle ${r ? "" : "is-on"}" aria-pressed="${!r}"
                         title="${K(u)}" @click="${() => this.api.toggleSpellPrepared(this.item)}">
                     ${K(r ? "ui.prepare" : "manage.prepared-title")}
                 </button>
-            ` : j}
+            ` : A}
         `;
-		return k`
-            ${e || t || n ? k`<div class="ape-item-controls">${d}</div>` : j}
+		return O`
+            ${e || t || n ? O`<div class="ape-item-controls">${d}</div>` : A}
             <button type="button" class="ape-icon-button ape-delete" title="${K("manage.delete-item-title")}" aria-label="${K("manage.delete-item-title")}"
                     @click="${() => this.api.deleteItem(this.item)}">
                 <i class="fas fa-trash"></i>
@@ -3647,18 +3714,18 @@ var jn = nt(class extends rt {
 	}
 	_renderItemDetails() {
 		let e = this.item, t = f(e), n = e.type === "spell" && e.getFlag("dnd5e", "advancementOrigin") ? this._getItemSource(e, e.actor) : null;
-		return k`
-            ${n ? k`<p><strong>Source:</strong> ${n.name} (${n.type})</p>` : j}
-            ${t.school ? k`<p><strong>School:</strong> ${t.school}</p>` : j}
-            ${t.castingTime ? k`<p><strong>Casting Time:</strong> ${t.castingTime}</p>` : j}
-            ${t.range ? k`<p><strong>Range:</strong> ${t.range}</p>` : j}
-            ${t.duration ? k`<p><strong>Duration:</strong> ${t.duration}</p>` : j}
-            ${t.materials ? k`<p><strong>Materials:</strong> ${t.materials}</p>` : j}
+		return O`
+            ${n ? O`<p><strong>Source:</strong> ${n.name} (${n.type})</p>` : A}
+            ${t.school ? O`<p><strong>School:</strong> ${t.school}</p>` : A}
+            ${t.castingTime ? O`<p><strong>Casting Time:</strong> ${t.castingTime}</p>` : A}
+            ${t.range ? O`<p><strong>Range:</strong> ${t.range}</p>` : A}
+            ${t.duration ? O`<p><strong>Duration:</strong> ${t.duration}</p>` : A}
+            ${t.materials ? O`<p><strong>Materials:</strong> ${t.materials}</p>` : A}
         `;
 	}
 	_renderItemProperties() {
 		let e = this.item.labels ?? {}, t = e.damageTypes ? e.damageTypes.split(",").map((e) => e.trim()) : [], n = (e.properties ?? []).map((e) => e.label).sort((e, t) => e.toLowerCase().localeCompare(t.toLowerCase()));
-		return [...t, ...n].map((e) => k`<span class="ape-tag">${e}</span>`);
+		return [...t, ...n].map((e) => O`<span class="ape-tag">${e}</span>`);
 	}
 	_getItemSource(e, t) {
 		let n = e.flags?.dnd5e?.advancementOrigin;
@@ -3669,7 +3736,7 @@ var jn = nt(class extends rt {
 			type: r.system.type.label
 		};
 		if (r?.type === "race") {
-			let [e, t] = r.name.split(", "), n = Mn.find((n) => n.name === e && n.values.includes(t));
+			let [e, t] = r.name.split(", "), n = Nn.find((n) => n.name === e && n.values.includes(t));
 			return {
 				name: e,
 				type: n ? `${t} ${n.type}` : "Species Trait"
@@ -3678,15 +3745,15 @@ var jn = nt(class extends rt {
 		return null;
 	}
 };
-customElements.define("ape-item", Nn);
+customElements.define("ape-item", Pn);
 // scripts/components/ape-section.js
-function Pn(e, t) {
+function Fn(e, t) {
 	return !t || e.item.name.toLowerCase().includes(t);
 }
-function Fn(e, t) {
-	return k`
+function In(e, t) {
+	return O`
         <div class="ape-items">
-            ${ft(t, (e) => e.item.uuid, (t) => k`
+            ${pt(t, (e) => e.item.uuid, (t) => O`
                 <ape-item class="ape-item"
                     data-item-uuid="${t.item.uuid}"
                     .item="${t.item}"
@@ -3701,7 +3768,7 @@ function Fn(e, t) {
         </div>
     `;
 }
-var In = class extends F {
+var Ln = class extends P {
 	static properties = {
 		title: { type: String },
 		uses: { type: Object },
@@ -3737,20 +3804,20 @@ var In = class extends F {
 	}
 	_renderWeaponSlot(e, t, n) {
 		let r = e[t];
-		return k`
+		return O`
             <span class="ape-weapon-slot ${r ? `filled ${r.rarity ?? ""}` : ""}"
                     title="${r?.name ?? ""}"
                     @drop="${(n) => this._onDrop(n, e.index, t)}"
                     @dragover="${(e) => e.preventDefault()}"
                     @contextmenu="${(n) => this._onClear(n, e.index, t)}">
-                ${r ? k`<img src="${r.img}" alt="${r.name}" draggable="false">` : k`<i class="fas ${n}"></i>`}
+                ${r ? O`<img src="${r.img}" alt="${r.name}" draggable="false">` : O`<i class="fas ${n}"></i>`}
             </span>
         `;
 	}
 	_renderWeaponSets() {
-		return !this.weaponSets || this.filter ? j : k`
+		return !this.weaponSets || this.filter ? A : O`
             <div class="ape-weapon-sets">
-                ${this.weaponSets.map((e) => k`
+                ${this.weaponSets.map((e) => O`
                     <div class="ape-weapon-set ${e.active ? "active" : ""}" @click="${() => this.api.equipWeaponSet(this.actor, e.index)}">
                         ${this._renderWeaponSlot(e, "main", "fa-sword")}
                         ${this._renderWeaponSlot(e, "off", "fa-shield")}
@@ -3760,9 +3827,9 @@ var In = class extends F {
         `;
 	}
 	_renderUses() {
-		if (!this.uses?.maximum || this.filter) return j;
+		if (!this.uses?.maximum || this.filter) return A;
 		let e = (e) => game.settings.get("action-pack-enhanced", e), t = Math.min(100, Math.max(0, this.uses.available / this.uses.maximum * 100));
-		return k`
+		return O`
             <div class="ape-section-uses" style="--ape-points-text: ${e("spellPointsTextColor")}; --ape-points-start: ${e("spellPointsBarColorStart")}; --ape-points-end: ${e("spellPointsBarColorEnd")}">
                 <div class="ape-section-uses-bar" style="width: ${t}%"></div>
                 <span>${this.uses.available} / ${this.uses.maximum}</span>
@@ -3770,13 +3837,13 @@ var In = class extends F {
         `;
 	}
 	render() {
-		let e = (this.items ?? []).filter((e) => Pn(e, this.filter)), t = Object.entries(this.groups ?? {});
-		return this.filter && !e.length && !t.some(([, e]) => e.items?.some((e) => Pn(e, this.filter))) ? j : k`
-            ${this.title ? k`<h3 class="ape-section-title">${game.i18n.localize(this.title)}</h3>` : j}
+		let e = (this.items ?? []).filter((e) => Fn(e, this.filter)), t = Object.entries(this.groups ?? {});
+		return this.filter && !e.length && !t.some(([, e]) => e.items?.some((e) => Fn(e, this.filter))) ? A : O`
+            ${this.title ? O`<h3 class="ape-section-title">${game.i18n.localize(this.title)}</h3>` : A}
             ${this._renderUses()}
             ${this._renderWeaponSets()}
-            ${e.length ? Fn(this, e) : j}
-            ${ft(t, ([e]) => e, ([e, t]) => k`
+            ${e.length ? In(this, e) : A}
+            ${pt(t, ([e]) => e, ([e, t]) => O`
                 <ape-group
                     class="ape-group"
                     .group="${t}"
@@ -3795,8 +3862,8 @@ var In = class extends F {
         `;
 	}
 };
-customElements.define("ape-section", In);
-var Ln = class extends F {
+customElements.define("ape-section", Ln);
+var Rn = class extends P {
 	static properties = {
 		group: { type: Object },
 		groupName: { type: String },
@@ -3823,27 +3890,27 @@ var Ln = class extends F {
 		}));
 	}
 	render() {
-		if (!this.group) return j;
-		let { uses: e, title: t, cost: n } = this.group, r = (this.group.items ?? []).filter((e) => Pn(e, this.filter)), i = !!e?.maximum;
-		if (!r.length && (!i || this.filter)) return j;
+		if (!this.group) return A;
+		let { uses: e, title: t, cost: n } = this.group, r = (this.group.items ?? []).filter((e) => Fn(e, this.filter)), i = !!e?.maximum;
+		if (!r.length && (!i || this.filter)) return A;
 		let a = this.isOpen || !!this.filter;
-		return k`
+		return O`
             <div class="ape-group-header">
                 <button type="button" class="ape-group-title" aria-expanded="${a}" @click="${this._toggle}">
                     <i class="fas fa-chevron-down ${a ? "" : "is-closed"}"></i>
                     <span>${game.i18n.localize(t)}</span>
                 </button>
-                ${i && this.showSpellDots ? this._renderSlots(e) : j}
-                ${i && this.showSpellUses ? k`<span class="ape-group-uses">${e.available}/${e.maximum}</span>` : j}
-                ${n && this.showCost ? k`<span class="ape-group-uses">${game.i18n.format("action-pack-enhanced.ui.spell-point-cost", { cost: n })}</span>` : j}
+                ${i && this.showSpellDots ? this._renderSlots(e) : A}
+                ${i && this.showSpellUses ? O`<span class="ape-group-uses">${e.available}/${e.maximum}</span>` : A}
+                ${n && this.showCost ? O`<span class="ape-group-uses">${game.i18n.format("action-pack-enhanced.ui.spell-point-cost", { cost: n })}</span>` : A}
             </div>
-            ${a && r.length ? Fn(this, r) : j}
+            ${a && r.length ? In(this, r) : A}
         `;
 	}
 	_renderSlots(e) {
-		return k`
+		return O`
             <span class="ape-slots">
-                ${Array.from({ length: e.maximum }).map((t, n) => k`
+                ${Array.from({ length: e.maximum }).map((t, n) => O`
                     <button type="button" class="ape-slot ${n < e.available ? "filled" : ""}"
                         aria-label="${game.i18n.format("action-pack-enhanced.ui.spell-slot", { number: n + 1 })}"
                         aria-pressed="${n < e.available}"
@@ -3853,9 +3920,9 @@ var Ln = class extends F {
         `;
 	}
 };
-customElements.define("ape-group", Ln);
+customElements.define("ape-group", Rn);
 // scripts/components/ape-actor.js
-var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J = (e) => game.settings.get(Rn, e), zn = {
+var q = "action-pack-enhanced", J = (e) => game.i18n.localize(`${q}.${e}`), Y = (e) => game.settings.get(q, e), zn = {
 	actions: [
 		"equipped",
 		"feature",
@@ -3865,7 +3932,7 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 	],
 	spells: ["spell"],
 	items: ["inventory"]
-}, Bn = class extends F {
+}, Bn = class extends P {
 	static properties = {
 		actorData: { type: Object },
 		globalData: { type: Object },
@@ -3878,6 +3945,7 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 		_hitDiceCounts: { state: !0 },
 		_filter: { state: !0 },
 		_manage: { state: !0 },
+		_coinDrafts: { state: !0 },
 		_closedGroups: { state: !0 }
 	};
 	constructor() {
@@ -3893,14 +3961,14 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 		return this.globalData.traySize;
 	}
 	get _isCollapsed() {
-		return J("header-collapsed")?.[this._traySize] ?? this._traySize === "small";
+		return Y("header-collapsed")?.[this._traySize] ?? this._traySize === "small";
 	}
 	async _toggleCollapsed() {
 		let e = {
-			...J("header-collapsed"),
+			...Y("header-collapsed"),
 			[this._traySize]: !this._isCollapsed
 		};
-		await game.settings.set(Rn, "header-collapsed", e), this.requestUpdate();
+		await game.settings.set(q, "header-collapsed", e), this.requestUpdate();
 	}
 	_selectTab(e) {
 		this._filter = "", this.dispatchEvent(new CustomEvent("ape-tab", {
@@ -3909,7 +3977,7 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 		}));
 	}
 	render() {
-		if (!this.actorData) return j;
+		if (!this.actorData) return A;
 		let { actor: e, sections: t } = this.actorData, n = this.globalData.canManage, r = [
 			"actions",
 			"spells",
@@ -3917,17 +3985,17 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 			"skills",
 			"info"
 		].filter((e) => e === "actions" || !zn[e] || n || zn[e].some((e) => t[e])), i = r.includes(this.tab) ? this.tab : "actions";
-		return k`
+		return O`
             <header class="ape-header">
                 ${this._isCollapsed ? this._renderCompactHeader(e) : this._renderFullHeader(e)}
-                ${this._isDying(e) ? this._renderDeathSaves(e) : j}
-                ${this._hpOpen ? this._renderHpEditor(e) : j}
+                ${this._isDying(e) ? this._renderDeathSaves(e) : A}
+                ${this._hpOpen ? this._renderHpEditor(e) : A}
                 ${this._renderLegendary(e)}
                 ${this._renderConditions(e)}
             </header>
             <nav class="ape-tabs">
-                ${r.map((e) => k`
-                    <button type="button" class="${e === i ? "active" : ""}" aria-pressed="${e === i}" @click="${() => this._selectTab(e)}">${q(`tab.${e}`)}</button>
+                ${r.map((e) => O`
+                    <button type="button" class="${e === i ? "active" : ""}" aria-pressed="${e === i}" @click="${() => this._selectTab(e)}">${J(`tab.${e}`)}</button>
                 `)}
             </nav>
             <div class="ape-body">
@@ -3937,50 +4005,50 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 	}
 	_renderName(e) {
 		let t = u(e);
-		return k`
-            <a class="ape-name" title="${q("ui.open-sheet")}" @click="${() => this.api.openSheet(e)}">
+		return O`
+            <a class="ape-name" title="${J("ui.open-sheet")}" @click="${() => this.api.openSheet(e)}">
                 <span class="ape-name-text">${this.actorData.name}</span>
-                ${t ? k`<span class="ape-identity" title="${t}">${t}</span>` : j}
+                ${t ? O`<span class="ape-identity" title="${t}">${t}</span>` : A}
             </a>
         `;
 	}
 	_renderCollapseToggle() {
-		let e = q(this._isCollapsed ? "ui.expand-header" : "ui.collapse-header");
-		return k`
+		let e = J(this._isCollapsed ? "ui.expand-header" : "ui.collapse-header");
+		return O`
             <button type="button" class="ape-icon-button" title="${e}" aria-label="${e}" aria-expanded="${!this._isCollapsed}" @click="${this._toggleCollapsed}">
                 <i class="fas ${this._isCollapsed ? "fa-chevron-down" : "fa-chevron-up"}"></i>
             </button>
         `;
 	}
 	_renderInspiration(e) {
-		if (e.type !== "character") return j;
-		let t = !!e.system.attributes.inspiration, n = q(t ? "ui.inspired" : "ui.not-inspired"), r = t && J("show-inspiration-animation");
-		return k`
+		if (e.type !== "character") return A;
+		let t = !!e.system.attributes.inspiration, n = J(t ? "ui.inspired" : "ui.not-inspired"), r = t && Y("show-inspiration-animation");
+		return O`
             <button type="button" class="ape-inspiration ${t ? "active" : ""} ${r ? "animated" : ""}"
                     title="${n}" aria-label="${n}" aria-pressed="${t}"
                     @click="${() => this.api.toggleInspiration(e)}">
-                <svg viewBox="0 0 24 24" aria-hidden="true">${Ve`<path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"></path>`}</svg>
+                <svg viewBox="0 0 24 24" aria-hidden="true">${He`<path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"></path>`}</svg>
             </button>
         `;
 	}
 	_renderPortrait(e) {
-		return k`<img src="${e.img}" alt="" @click="${() => this.api.openSheet(e)}">`;
+		return O`<img src="${e.img}" alt="" @click="${() => this.api.openSheet(e)}">`;
 	}
 	_renderCompactHeader(e) {
-		return k`
+		return O`
             <div class="ape-compact">
-                ${this._traySize === "small" ? j : k`<div class="ape-portrait">${this._renderPortrait(e)}</div>`}
+                ${this._traySize === "small" ? A : O`<div class="ape-portrait">${this._renderPortrait(e)}</div>`}
                 ${this._renderName(e)}
-                <span class="ape-compact-ac" title="${game.i18n.localize("DND5E.ArmorClass")}"><b>${e.system.attributes.ac.value}</b>${q("stat.ac")}</span>
-                ${this.actorData.needsInitiative ? this._renderInitiativeButton(e) : j}
+                <span class="ape-compact-ac" title="${game.i18n.localize("DND5E.ArmorClass")}"><b>${e.system.attributes.ac.value}</b>${J("stat.ac")}</span>
+                ${this.actorData.needsInitiative ? this._renderInitiativeButton(e) : A}
                 ${this._renderCollapseToggle()}
             </div>
-            ${this._isDying(e) ? j : this._renderHp(e)}
+            ${this._isDying(e) ? A : this._renderHp(e)}
         `;
 	}
 	_renderFullHeader(e) {
 		let [t, n] = this.globalData.abilityColumns;
-		return k`
+		return O`
             <div class="ape-title">
                 ${this._renderName(e)}
                 ${this._renderCollapseToggle()}
@@ -3992,7 +4060,7 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
                         ${this._renderPortrait(e)}
                         ${this._renderInspiration(e)}
                     </div>
-                    ${this._isDying(e) ? j : this._renderHp(e)}
+                    ${this._isDying(e) ? A : this._renderHp(e)}
                 </div>
                 <div class="ape-abilities">${n.map((t) => this._renderAbility(e, t))}</div>
             </div>
@@ -4001,74 +4069,74 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 	}
 	_renderAbility(t, { key: n, label: r, abbreviation: i }) {
 		let a = t.system.abilities?.[n];
-		if (!a) return j;
+		if (!a) return A;
 		let o = a.proficient >= 1, s = typeof a.save == "object" ? a.save.value : a.save;
-		return k`
+		return O`
             <div class="ape-ability">
-                <button type="button" class="ape-ability-check" title="${r} ${q("roll-check")} (${a.value})" @click="${(e) => this.api.rollAbilityCheck(t, n, e)}">
+                <button type="button" class="ape-ability-check" title="${r} ${J("roll-check")} (${a.value})" @click="${(e) => this.api.rollAbilityCheck(t, n, e)}">
                     <span>${i}</span>
                     <b>${e(a.mod)}</b>
                 </button>
-                <button type="button" class="ape-ability-save ${o ? "proficient" : ""}" title="${r} ${q("roll-save")}" @click="${(e) => this.api.rollSavingThrow(t, n, e)}">
+                <button type="button" class="ape-ability-save ${o ? "proficient" : ""}" title="${r} ${J("roll-save")}" @click="${(e) => this.api.rollSavingThrow(t, n, e)}">
                     <i class="fas fa-shield-halved"></i>${e(s)}
                 </button>
             </div>
         `;
 	}
 	_renderInitiativeButton(t) {
-		let { init: n } = t.system.attributes, r = q("roll-initiative");
-		return k`
+		let { init: n } = t.system.attributes, r = J("roll-initiative");
+		return O`
             <button type="button" class="ape-initiative" title="${r}" aria-label="${r}" @click="${() => this.api.rollInitiative(t)}">
-                <b>${e(n?.total ?? n?.mod)}</b><span>${q("stat.init")}</span>
+                <b>${e(n?.total ?? n?.mod)}</b><span>${J("stat.init")}</span>
             </button>
         `;
 	}
 	_renderStats(t) {
 		let { ac: n, init: r, prof: i, spell: a } = t.system.attributes, o = Object.keys(t.spellcastingClasses ?? {}).length > 0 || t.type === "npc" && !!t.system.attributes.spellcasting, s = d(t), c = [
 			{
-				label: q("stat.ac"),
+				label: J("stat.ac"),
 				value: n.value,
 				title: game.i18n.localize("DND5E.ArmorClass")
 			},
 			{
-				label: q("stat.init"),
+				label: J("stat.init"),
 				value: e(r?.total ?? r?.mod),
 				title: game.i18n.localize("DND5E.Initiative"),
 				button: this.actorData.needsInitiative
 			},
 			{
-				label: q("stat.speed"),
+				label: J("stat.speed"),
 				value: s.value,
 				title: s.title
 			},
 			{
-				label: q("stat.prof"),
+				label: J("stat.prof"),
 				value: e(i),
 				title: game.i18n.localize("DND5E.ProficiencyBonus")
 			}
 		];
 		return o && c.push({
-			label: q("stat.dc"),
+			label: J("stat.dc"),
 			value: a?.dc,
-			title: q("stat.dc-title")
-		}), k`
+			title: J("stat.dc-title")
+		}), O`
             <div class="ape-stats">
-                ${c.map((e) => e.button ? this._renderInitiativeButton(t) : k`<div title="${e.title}"><b>${e.value}</b><span>${e.label}</span></div>`)}
+                ${c.map((e) => e.button ? this._renderInitiativeButton(t) : O`<div title="${e.title}"><b>${e.value}</b><span>${e.label}</span></div>`)}
             </div>
         `;
 	}
 	_isDying(e) {
-		return e.type === "character" && e.system.attributes.hp.value <= 0 && !J("show-death-saves");
+		return e.type === "character" && e.system.attributes.hp.value <= 0 && !Y("show-death-saves");
 	}
 	_renderHp(e) {
 		let t = e.system.attributes.hp, n = Math.max(1, t.effectiveMax ?? t.max ?? 1), r = Math.min(100, Math.max(0, t.value / n * 100)), i = Math.min(100 - r, (t.temp || 0) / n * 100);
-		return k`
-            <button type="button" class="ape-hp ${r > 50 ? "" : r > 25 ? "is-hurt" : "is-critical"}" title="${q("ui.change-hp")}" aria-expanded="${!!this._hpOpen}" @click="${() => {
+		return O`
+            <button type="button" class="ape-hp ${r > 50 ? "" : r > 25 ? "is-hurt" : "is-critical"}" title="${J("ui.change-hp")}" aria-expanded="${!!this._hpOpen}" @click="${() => {
 			this._hpOpen = !this._hpOpen;
 		}}">
                 <span class="ape-hp-fill" style="width: ${r}%"></span>
                 <span class="ape-hp-temp" style="left: ${r}%; width: ${i}%"></span>
-                <span class="ape-hp-text"><b>${t.value}/${n}</b>${t.temp ? k`<span>+${t.temp}</span>` : j}</span>
+                <span class="ape-hp-text"><b>${t.value}/${n}</b>${t.temp ? O`<span>+${t.temp}</span>` : A}</span>
             </button>
         `;
 	}
@@ -4078,9 +4146,9 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 		}, i = () => {
 			t && r(() => n ? this.api.damage(e, -t) : this.api.heal(e, t));
 		};
-		return k`
+		return O`
             <div class="ape-hp-editor">
-                <input type="text" placeholder="0" aria-label="${q("ui.amount")}" title="${q("ui.amount-title")}" .value="${this._hpAmount}"
+                <input type="text" placeholder="0" aria-label="${J("ui.amount")}" title="${J("ui.amount-title")}" .value="${this._hpAmount}"
                     @input="${(e) => {
 			this._hpAmount = e.target.value;
 		}}"
@@ -4090,8 +4158,8 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
                     @keydown="${(e) => {
 			e.key === "Enter" && (e.preventDefault(), i());
 		}}">
-                <button type="button" class="${n ? "ape-damage" : "ape-heal"}" ?disabled="${!t}" @click="${i}">${q(n ? "ui.damage" : "ui.heal")}</button>
-                <button type="button" class="ape-temp" title="${q("ui.temp-title")}" ?disabled="${n || this._hpAmount.trim() === ""}" @click="${() => r(() => this.api.updateTempHP(e, t))}">${q("ui.temp")}</button>
+                <button type="button" class="${n ? "ape-damage" : "ape-heal"}" ?disabled="${!t}" @click="${i}">${J(n ? "ui.damage" : "ui.heal")}</button>
+                <button type="button" class="ape-temp" title="${J("ui.temp-title")}" ?disabled="${n || this._hpAmount.trim() === ""}" @click="${() => r(() => this.api.updateTempHP(e, t))}">${J("ui.temp")}</button>
             </div>
         `;
 	}
@@ -4100,17 +4168,17 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 			0,
 			1,
 			2
-		].map((t) => k`<span class="ape-dot ${t < e ? "filled" : ""}"></span>`);
-		return k`
+		].map((t) => O`<span class="ape-dot ${t < e ? "filled" : ""}"></span>`);
+		return O`
             <div class="ape-death">
                 <div class="ape-death-counts">
-                    <span>${q("ui.saved")}</span><span class="ape-death-saved">${r(n)}</span>
-                    <span>${q("ui.failed")}</span><span class="ape-death-failed">${r(t)}</span>
+                    <span>${J("ui.saved")}</span><span class="ape-death-saved">${r(n)}</span>
+                    <span>${J("ui.failed")}</span><span class="ape-death-failed">${r(t)}</span>
                 </div>
-                <button type="button" ?disabled="${t >= 3 || n >= 3}" @click="${(t) => this.api.rollDeathSave(e, t)}">${q("ui.roll-death-save")}</button>
+                <button type="button" ?disabled="${t >= 3 || n >= 3}" @click="${(t) => this.api.rollDeathSave(e, t)}">${J("ui.roll-death-save")}</button>
                 <button type="button" class="ape-button" @click="${() => {
 			this._hpOpen = !this._hpOpen;
-		}}">${q("ui.heal")}</button>
+		}}">${J("ui.heal")}</button>
             </div>
         `;
 	}
@@ -4118,23 +4186,23 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 		let { legact: t, legres: n } = e.system.resources ?? {}, r = [{
 			key: "legact",
 			pool: t,
-			label: q("ui.legendary-actions")
+			label: J("ui.legendary-actions")
 		}, {
 			key: "legres",
 			pool: n,
-			label: q("ui.legendary-resistances")
+			label: J("ui.legendary-resistances")
 		}].filter(({ pool: e }) => e?.max > 0);
-		return r.length ? k`
+		return r.length ? O`
             <div class="ape-legendary">
                 ${r.map(({ key: t, pool: n, label: r }) => {
 			let i = Math.min(n.max, Math.max(0, n.max - n.spent));
-			return k`
+			return O`
                         <div class="ape-${t} ${i ? "" : "is-spent"}" role="group" aria-label="${r}: ${i}/${n.max}">
                             <span class="ape-legendary-label">${r}</span>
                             <span class="ape-pips">
-                                ${Array.from({ length: n.max }, (n, a) => k`
+                                ${Array.from({ length: n.max }, (n, a) => O`
                                     <button type="button" class="ape-pip ${a < i ? "filled" : ""}"
-                                        title="${q(a < i ? "ui.legendary-spend" : "ui.legendary-regain")}"
+                                        title="${J(a < i ? "ui.legendary-spend" : "ui.legendary-regain")}"
                                         aria-label="${r} ${a + 1}" aria-pressed="${a < i}"
                                         @click="${() => this.api.adjustLegendary(e, t, a)}"></button>
                                 `)}
@@ -4143,7 +4211,7 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
                     `;
 		})}
             </div>
-        ` : j;
+        ` : A;
 	}
 	_renderConditions(e) {
 		let t = Object.entries(CONFIG.DND5E.conditionTypes).filter(([e, t]) => !t.pseudo && e !== "exhaustion").map(([t, n]) => ({
@@ -4151,29 +4219,29 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 			label: game.i18n.localize(n.name),
 			img: n.img,
 			active: e.statuses.has(t)
-		})), n = e.system.attributes.exhaustion ?? 0, r = game.i18n.localize(CONFIG.DND5E.conditionTypes.exhaustion?.name ?? "Exhaustion"), i = (e, t) => k`
-            <button type="button" class="ape-chip" title="${q("ui.remove-condition")}" @click="${t}">${e} <span aria-hidden="true">×</span></button>
+		})), n = e.system.attributes.exhaustion ?? 0, r = game.i18n.localize(CONFIG.DND5E.conditionTypes.exhaustion?.name ?? "Exhaustion"), i = (e, t) => O`
+            <button type="button" class="ape-chip" title="${J("ui.remove-condition")}" @click="${t}">${e} <span aria-hidden="true">×</span></button>
         `;
-		return k`
+		return O`
             <div class="ape-conditions">
-                ${e.statuses.has("concentrating") ? i(q("ui.concentrating"), () => this.api.endConcentration(e)) : j}
+                ${e.statuses.has("concentrating") ? i(J("ui.concentrating"), () => this.api.endConcentration(e)) : A}
                 ${t.filter((e) => e.active).map((t) => i(t.label, () => this.api.toggleCondition(e, t.id)))}
-                ${n ? i(`${r} ${n}`, () => this.api.updateExhaustion(e, n - 1)) : j}
+                ${n ? i(`${r} ${n}`, () => this.api.updateExhaustion(e, n - 1)) : A}
                 <button type="button" class="ape-add-condition" aria-expanded="${!!this._conditionsOpen}" @click="${() => {
 			this._conditionsOpen = !this._conditionsOpen;
 		}}">
-                    ${this._conditionsOpen ? q("ui.done") : `+ ${q("ui.condition")}`}
+                    ${this._conditionsOpen ? J("ui.done") : `+ ${J("ui.condition")}`}
                 </button>
             </div>
-            ${this._conditionsOpen ? k`
+            ${this._conditionsOpen ? O`
                 <div class="ape-condition-picker">
-                    ${t.map((t) => k`
+                    ${t.map((t) => O`
                         <button type="button" class="${t.active ? "active" : ""}" aria-pressed="${t.active}" title="${t.label}" @click="${() => this.api.toggleCondition(e, t.id)}">
                             <img src="${t.img}" alt=""><span>${t.label}</span>
                         </button>
                     `)}
                 </div>
-                ${e.system.attributes.exhaustion === void 0 ? j : k`
+                ${e.system.attributes.exhaustion === void 0 ? A : O`
                     <div class="ape-exhaustion">
                         <span>${r}</span>
                         ${[
@@ -4183,13 +4251,13 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 			4,
 			5,
 			6
-		].map((t) => k`
+		].map((t) => O`
                             <button type="button" class="${t <= n ? "active" : ""}" aria-pressed="${t <= n}"
                                 @click="${() => this.api.updateExhaustion(e, t === n ? t - 1 : t)}">${t}</button>
                         `)}
                     </div>
                 `}
-            ` : j}
+            ` : A}
         `;
 	}
 	_setGroups(e, t) {
@@ -4199,9 +4267,9 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 	}
 	_renderCollapseAll(e, t) {
 		let n = e.flatMap((e) => Object.entries(e.groups ?? {})).filter(([, e]) => e.items?.length || e.uses?.maximum).map(([e]) => e);
-		if (!n.length) return j;
-		let r = n.some((e) => !this._closedGroups.has(e)), i = q(r ? "ui.collapse-all" : "ui.expand-all");
-		return k`
+		if (!n.length) return A;
+		let r = n.some((e) => !this._closedGroups.has(e)), i = J(r ? "ui.collapse-all" : "ui.expand-all");
+		return O`
             <button type="button" class="ape-button ape-collapse-all" title="${i}" aria-label="${i}" ?disabled="${!!t}"
                     @click="${() => this._setGroups(n, !r)}">
                 <i class="fas ${r ? "fa-angles-up" : "fa-angles-down"}"></i>
@@ -4210,28 +4278,29 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 	}
 	_renderList(e, t, n, r) {
 		let i = r && !!this._manage;
-		i && n === "items" && (t = { inventory: { groups: this.actorData.carried } });
+		i && n === "items" && (t = { inventory: { groups: this.actorData.carried } }), i && n === "spells" && this.actorData.allSpells && (t = { spell: this.actorData.allSpells });
 		let a = zn[n].filter((e) => t[e]), o = n === "spells" ? "spell" : "inventory", s = this._filter.trim().toLowerCase(), { showSpellDots: c, showSpellUses: l, showWeaponMastery: u } = this.globalData;
-		return k`
+		return O`
             <div class="ape-toolbar">
-                <input type="search" placeholder="${q("ui.filter")}" aria-label="${q("ui.filter")}" .value="${this._filter}" @input="${(e) => {
+                <input type="search" placeholder="${J("ui.filter")}" aria-label="${J("ui.filter")}" .value="${this._filter}" @input="${(e) => {
 			this._filter = e.target.value;
 		}}">
                 ${this._renderCollapseAll(a.map((e) => t[e]), s)}
-                ${r ? k`
+                ${r ? O`
                     <button type="button" class="ape-button ${i ? "active" : ""}" aria-pressed="${i}" @click="${() => {
 			this._manage = !i;
-		}}">${q(i ? "ui.done" : "ui.manage")}</button>
-                ` : j}
+		}}">${J(i ? "ui.done" : "ui.manage")}</button>
+                ` : A}
             </div>
-            ${i && n !== "actions" ? k`
-                <button type="button" class="ape-add-item" title="${q(o === "spell" ? "manage.add-spell-title" : "manage.add-item-title")}" @click="${() => this.api.addItemFromCompendium(e, o)}">
-                    + ${q(o === "spell" ? "ui.add-spell" : "ui.add-item")}
+            ${i && n !== "actions" ? O`
+                <button type="button" class="ape-add-item" title="${J(o === "spell" ? "manage.add-spell-title" : "manage.add-item-title")}" @click="${() => this.api.addItemFromCompendium(e, o)}">
+                    + ${J(o === "spell" ? "ui.add-spell" : "ui.add-item")}
                 </button>
-            ` : j}
-            ${i && n === "items" ? this._renderAttunement(e) : j}
-            ${n === "spells" ? this._renderSpellInfo(e, t.spell?.prepared) : j}
-            ${a.map((r) => k`
+            ` : A}
+            ${n === "items" ? this._renderCurrency(e) : A}
+            ${i && n === "items" ? this._renderAttunement(e) : A}
+            ${n === "spells" ? this._renderSpellInfo(e, t.spell?.prepared) : A}
+            ${a.map((r) => O`
                 <ape-section
                     class="ape-section"
                     .title="${n === "actions" ? t[r].title : ""}"
@@ -4254,18 +4323,97 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
             `)}
         `;
 	}
+	_setCoinDraft(e, t) {
+		let { [e]: n, ...r } = this._coinDrafts ?? {};
+		this._coinDrafts = t === void 0 ? r : {
+			...r,
+			[e]: t
+		};
+	}
+	_saveCoin(e, t, n, r = 0) {
+		let i = `${e.uuid}.${t}`;
+		this._coinTimers ??= {}, clearTimeout(this._coinTimers[i]), this._coinTimers[i] = setTimeout(async () => {
+			delete this._coinTimers[i];
+			try {
+				await this.api.updateCurrency(e, t, n);
+			} finally {
+				this._coinDrafts?.[i] === n && this._setCoinDraft(i, void 0);
+			}
+		}, r);
+	}
+	_parseCoin(e, t) {
+		let n = String(e).trim().match(/^([+-]?)(\d+)$/);
+		if (!n) return null;
+		let r = parseInt(n[2], 10);
+		return Math.max(0, n[1] === "+" ? t + r : n[1] === "-" ? t - r : r);
+	}
+	_renderCurrency(e) {
+		let t = e.system.currency;
+		if (!t) return A;
+		let n = Object.entries(CONFIG.DND5E.currencies).filter(([e]) => e in t);
+		if (!n.length) return A;
+		let r = e.isOwner, i = game.i18n.lang, a = (t) => this._coinDrafts?.[`${e.uuid}.${t}`], o = (e) => {
+			let n = a(e);
+			return typeof n == "number" ? n : (n === void 0 ? null : this._parseCoin(n, t[e])) ?? t[e] ?? 0;
+		}, s = n.reduce((e, [t, n]) => e + o(t) / (n.conversion || 1), 0), c = CONFIG.DND5E.currencies.gp ? game.i18n.localize(CONFIG.DND5E.currencies.gp.abbreviation) : "", l = "";
+		if (game.settings.get("dnd5e", "currencyWeight")) {
+			let e = game.settings.get("dnd5e", "metricWeightUnits"), t = CONFIG.DND5E.encumbrance?.currencyPerWeight?.[e ? "metric" : "imperial"] || 50, r = CONFIG.DND5E.weightUnits?.[e ? "kg" : "lb"]?.abbreviation ?? (e ? "kg" : "lb");
+			l = ` · ${(n.reduce((e, [t]) => e + o(t), 0) / t).toLocaleString(i, { maximumFractionDigits: 1 })} ${game.i18n.localize(r)}`;
+		}
+		return O`
+            <section class="ape-currency" aria-label="${J("currency.title")}">
+                <div class="ape-currency-header">
+                    <span class="ape-currency-title">${J("currency.title")}</span>
+                    <span class="ape-currency-total" title="${J("currency.total-title")}">≈ <b>${s.toLocaleString(i, { maximumFractionDigits: 2 })}</b> ${c}${l}</span>
+                    ${r ? O`
+                        <button type="button" class="ape-button" title="${J("currency.consolidate-title")}" aria-label="${J("currency.consolidate")}"
+                                @click="${() => this.api.consolidateCurrency(e)}">
+                            <i class="fas fa-angles-up"></i>
+                        </button>
+                    ` : A}
+                </div>
+                <div class="ape-coins">${n.map(([n, i]) => {
+			let s = `${e.uuid}.${n}`, c = t[n] ?? 0, l = a(n), u = game.i18n.localize(i.label), d = (t, r) => {
+				t.preventDefault();
+				let i = Math.max(0, o(n) + r);
+				this._setCoinDraft(s, i), this._saveCoin(e, n, i, 300);
+			};
+			return O`
+                <label class="ape-coin ape-coin-${n}" title="${game.i18n.format(`${q}.currency.coin-title`, { name: u })}">
+                    <span class="ape-coin-dot" aria-hidden="true"></span>
+                    <input type="text" inputmode="numeric" autocomplete="off" aria-label="${u}"
+                        .value="${String(l ?? c)}"
+                        ?disabled="${!r}"
+                        @input="${(e) => this._setCoinDraft(s, e.target.value)}"
+                        @change="${(t) => {
+				let r = this._parseCoin(t.target.value, c);
+				r === null || r === c ? (this._setCoinDraft(s, void 0), t.target.value = String(c)) : (this._setCoinDraft(s, r), this._saveCoin(e, n, r));
+			}}"
+                        @wheel="${(e) => {
+				document.activeElement === e.currentTarget && e.deltaY && d(e, -Math.sign(e.deltaY));
+			}}"
+                        @keydown="${(e) => {
+				e.key === "ArrowUp" || e.key === "ArrowDown" ? d(e, e.key === "ArrowUp" ? 1 : -1) : e.key === "Escape" && typeof l == "string" && (e.preventDefault(), this._setCoinDraft(s, void 0));
+			}}">
+                    <span class="ape-coin-abbr">${game.i18n.localize(i.abbreviation)}</span>
+                </label>
+            `;
+		})}</div>
+            </section>
+        `;
+	}
 	_renderAttunement(e) {
 		let { value: t, max: n } = e.system.attributes.attunement ?? {};
-		return n ? k`<div class="ape-spell-info"><span>${game.i18n.localize("DND5E.Attuned")} <b>${t} / ${n}</b></span></div>` : j;
+		return n ? O`<div class="ape-spell-info"><span>${game.i18n.localize("DND5E.Attuned")} <b>${t} / ${n}</b></span></div>` : A;
 	}
 	_renderSpellInfo(t, n) {
 		let r = t.system.attributes.spell?.attack;
-		return k`
+		return O`
             <div class="ape-spell-info">
-                ${r === void 0 ? j : k`<span>${q("ui.spell-attack")} <b>${e(r)}</b></span>`}
-                ${(n ?? []).map((e) => k`
-                    <span title="${game.i18n.format(`${Rn}.manage.prepared-count-title`, { class: e.name })}">
-                        ${n.length > 1 ? e.name : q("manage.prepared-title")} <b>${e.value} / ${e.max}</b>
+                ${r === void 0 ? A : O`<span>${J("ui.spell-attack")} <b>${e(r)}</b></span>`}
+                ${(n ?? []).map((e) => O`
+                    <span title="${game.i18n.format(`${q}.manage.prepared-count-title`, { class: e.name })}">
+                        ${n.length > 1 ? e.name : J("manage.prepared-title")} <b>${e.value} / ${e.max}</b>
                     </span>
                 `)}
             </div>
@@ -4273,14 +4421,14 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 	}
 	_renderSkills(t) {
 		let n = this.actorData.skills;
-		return k`
+		return O`
             <div class="ape-skills">
-                ${Object.entries(t.system.skills ?? {}).filter(([e]) => n[e]).map(([r, i]) => k`
+                ${Object.entries(t.system.skills ?? {}).filter(([e]) => n[e]).map(([r, i]) => O`
                         <button type="button" class="ape-skill ${{
 			.5: "half",
 			1: "proficient",
 			2: "expert"
-		}[i.proficient] ?? ""}" title="${n[r].label} (${i.ability}). ${q("ui.passive")} ${i.passive}"
+		}[i.proficient] ?? ""}" title="${n[r].label} (${i.ability}). ${J("ui.passive")} ${i.passive}"
                                 @click="${(e) => this.api.rollSkill(t, r, e)}"
                                 @contextmenu="${(e) => {
 			e.preventDefault(), this.api.rollSkill(t, r, e, !0);
@@ -4296,20 +4444,20 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 	}
 	_renderInfo(e) {
 		let t = e.type === "character";
-		return k`
+		return O`
             <div class="ape-rests">
-                <button type="button" class="ape-button" @click="${() => this.api.shortRest(e)}"><i class="fas fa-utensils"></i> ${q("ui.short-rest")}</button>
-                <button type="button" class="ape-button" @click="${() => this.api.longRest(e)}"><i class="fas fa-campground"></i> ${q("ui.long-rest")}</button>
+                <button type="button" class="ape-button" @click="${() => this.api.shortRest(e)}"><i class="fas fa-utensils"></i> ${J("ui.short-rest")}</button>
+                <button type="button" class="ape-button" @click="${() => this.api.longRest(e)}"><i class="fas fa-campground"></i> ${J("ui.long-rest")}</button>
             </div>
             ${this._renderHitDice(e)}
-            ${t && J("show-xp-info") ? this._renderExperience(e) : j}
-            ${t ? k`<div class="ape-race-class" .innerHTML="${_(e)}"></div>` : j}
-            ${J("show-detailed-info") ? this._renderDetails(e) : j}
+            ${t && Y("show-xp-info") ? this._renderExperience(e) : A}
+            ${t ? O`<div class="ape-race-class" .innerHTML="${te(e)}"></div>` : A}
+            ${Y("show-detailed-info") ? this._renderDetails(e) : A}
         `;
 	}
 	_renderHitDice(e) {
 		let t = Array.from(e.system.attributes.hd?.classes ?? []).sort((e, t) => parseInt(t.system.hd.denomination.slice(1)) - parseInt(e.system.hd.denomination.slice(1)));
-		return e.type !== "character" || t.length === 0 ? j : k`
+		return e.type !== "character" || t.length === 0 ? A : O`
             <div class="ape-hit-dice">
                 <h3 class="ape-section-title">${game.i18n.localize("DND5E.HitDice")}</h3>
                 ${t.map((t) => {
@@ -4319,7 +4467,7 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 					[t.id]: Math.clamp(e, 1, Math.max(1, n))
 				};
 			};
-			return k`
+			return O`
                         <div class="ape-hit-dice-row">
                             <span>${t.name} <b>${n}/${r}</b></span>
                             <button type="button" class="ape-button" aria-label="-1" ?disabled="${a <= 1}" @click="${() => o(a - 1)}">−</button>
@@ -4343,21 +4491,21 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 			100,
 			1e3
 		];
-		return k`
+		return O`
             <div class="ape-xp">
-                <button type="button" class="ape-xp-label" title="${q("ui.change-xp")}" aria-expanded="${!!this._xpOpen}" @click="${() => {
+                <button type="button" class="ape-xp-label" title="${J("ui.change-xp")}" aria-expanded="${!!this._xpOpen}" @click="${() => {
 			this._xpOpen = !this._xpOpen;
 		}}">
-                    <span>${q("ui.experience")}</span><b>${t} / ${r}</b>
+                    <span>${J("ui.experience")}</span><b>${t} / ${r}</b>
                 </button>
                 <div class="ape-xp-track"><div style="width: ${i}%"></div></div>
-                ${this._xpOpen ? k`
+                ${this._xpOpen ? O`
                     <div class="ape-xp-steps">
-                        ${o.map((e) => k`<button type="button" class="ape-button" ?disabled="${t >= r}" @click="${() => a(e)}">+${e}</button>`)}
-                        ${o.map((e) => k`<button type="button" class="ape-button" ?disabled="${t <= n}" @click="${() => a(-e)}">−${e}</button>`)}
+                        ${o.map((e) => O`<button type="button" class="ape-button" ?disabled="${t >= r}" @click="${() => a(e)}">+${e}</button>`)}
+                        ${o.map((e) => O`<button type="button" class="ape-button" ?disabled="${t <= n}" @click="${() => a(-e)}">−${e}</button>`)}
                     </div>
-                    <button type="button" class="ape-button" ?disabled="${t >= r}" @click="${() => this.api.updateXP(e, r)}">${q("ui.next-level")}</button>
-                ` : j}
+                    <button type="button" class="ape-button" ?disabled="${t >= r}" @click="${() => this.api.updateXP(e, r)}">${J("ui.next-level")}</button>
+                ` : A}
             </div>
         `;
 	}
@@ -4374,7 +4522,7 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 			let t = dnd5e.documents.Trait.keyLabel(e, { trait: "weapon" }), n = l.get(e)?.system.mastery;
 			return n ? `${t}: ${game.i18n.localize(CONFIG.DND5E.weaponMasteries[n]?.label ?? n)}` : t;
 		});
-		return k`
+		return O`
             <dl class="ape-details">
                 ${[
 			["speed", c],
@@ -4387,7 +4535,7 @@ var Rn = "action-pack-enhanced", q = (e) => game.i18n.localize(`${Rn}.${e}`), J 
 			["armor", r("armorProf", "armor")],
 			["weapons", r("weaponProf", "weapon")],
 			["masteries", u]
-		].filter(([, e]) => e.length).map(([e, t]) => k`<div><dt>${q(`info.${e}`)}</dt><dd>${t.join(", ")}</dd></div>`)}
+		].filter(([, e]) => e.length).map(([e, t]) => O`<div><dt>${J(`info.${e}`)}</dt><dd>${t.join(", ")}</dd></div>`)}
             </dl>
         `;
 	}
@@ -4399,18 +4547,18 @@ var Vn = "action-pack-enhanced", Hn = "patreon-auth-data", Un = new class {
 		return foundry.utils.randomID();
 	}
 	_getAuthUrl(e) {
-		let { clientId: t, redirectUri: n, scopes: r, authUrl: i } = B.patreon;
+		let { clientId: t, redirectUri: n, scopes: r, authUrl: i } = z.patreon;
 		return `${i}?response_type=code&client_id=${encodeURIComponent(t)}&redirect_uri=${encodeURIComponent(n)}&scope=${r}&state=${e}`;
 	}
 	_delay(e) {
 		return new Promise((t) => setTimeout(t, e));
 	}
 	async _pollForAuth(e, t) {
-		let { intervalMs: n, maxAttempts: r } = B.polling;
+		let { intervalMs: n, maxAttempts: r } = z.polling;
 		for (let i = 1; i <= r; i++) {
 			await this._delay(n), t?.(i, r);
 			try {
-				let t = await fetch(`${B.backend.authCheckUrl}?state=${encodeURIComponent(e)}`);
+				let t = await fetch(`${z.backend.authCheckUrl}?state=${encodeURIComponent(e)}`);
 				if (!t.ok) continue;
 				let n = await t.json();
 				if (n?.authenticated) return {
@@ -4427,7 +4575,7 @@ var Vn = "action-pack-enhanced", Hn = "patreon-auth-data", Un = new class {
 		return null;
 	}
 	async _persistAuth(e) {
-		await game.settings.set(Vn, Hn, e), await H.refresh({ force: !0 });
+		await game.settings.set(Vn, Hn, e), await B.refresh({ force: !0 });
 	}
 	async connect() {
 		let { DialogV2: e } = foundry.applications.api;
@@ -4477,9 +4625,9 @@ var Vn = "action-pack-enhanced", Hn = "patreon-auth-data", Un = new class {
 				label: game.i18n.localize("action-pack-enhanced.premium.disconnect")
 			},
 			no: { label: game.i18n.localize("action-pack-enhanced.dialog.cancel") }
-		}) && (await game.settings.set(Vn, Hn, null), await H.clear());
+		}) && (await game.settings.set(Vn, Hn, null), await B.clear());
 	}
-}(), Wn = class extends F {
+}(), Wn = class extends P {
 	static properties = {
 		authData: { type: Object },
 		tableEntitlement: { type: Object }
@@ -4498,12 +4646,12 @@ var Vn = "action-pack-enhanced", Hn = "patreon-auth-data", Un = new class {
 	}
 	_renderGmBadge() {
 		let e = !!(this.authData && this.authData.authenticated);
-		return k`
+		return O`
             <div class="ape-premium-badge ${e ? "connected" : ""}">
-                ${e ? k`
+                ${e ? O`
                     <span class="ape-premium-tier"><i class="fab fa-patreon"></i> ${game.i18n.format("action-pack-enhanced.premium.supporter-tier", { tier: this.authData.tier ?? "" })}</span>
                     <span class="ape-premium-action" @click="${this._onDisconnect}">${game.i18n.localize("action-pack-enhanced.premium.disconnect")}</span>
-                ` : k`
+                ` : O`
                     <span class="ape-premium-action ape-premium-connect" @click="${this._onConnect}">
                         <i class="fab fa-patreon"></i> ${game.i18n.localize("action-pack-enhanced.premium.connect")}
                     </span>
@@ -4512,16 +4660,16 @@ var Vn = "action-pack-enhanced", Hn = "patreon-auth-data", Un = new class {
         `;
 	}
 	_renderPlayerBadge() {
-		return this.tableEntitlement?.entitlements?.[B.featureId] ? k`
+		return this.tableEntitlement?.entitlements?.[z.featureId] ? O`
             <div class="ape-premium-badge connected">
                 <span class="ape-premium-tier"><i class="fab fa-patreon"></i> ${game.i18n.localize("action-pack-enhanced.premium.table-unlocked")}</span>
             </div>
-        ` : j;
+        ` : A;
 	}
 };
 customElements.define("ape-premium-badge", Wn);
 // scripts/components/ape-version-badge.js
-var Gn = class extends F {
+var Gn = class extends P {
 	static properties = {
 		installedVersion: { type: String },
 		hasUpdate: { type: Boolean },
@@ -4531,21 +4679,21 @@ var Gn = class extends F {
 		return this;
 	}
 	render() {
-		return !game.user.isGM || !this.installedVersion ? j : k`
+		return !game.user.isGM || !this.installedVersion ? A : O`
             <div class="ape-version-badge ${this.hasUpdate ? "has-update" : "up-to-date"}">
                 v${this.installedVersion}
-                ${this.hasUpdate ? k`
+                ${this.hasUpdate ? O`
                     <div class="ape-version-tooltip">
                         ${game.i18n.format("action-pack-enhanced.version.update-available", { version: this.latestVersion })}
                     </div>
-                ` : j}
+                ` : A}
             </div>
         `;
 	}
 };
 customElements.define("ape-version-badge", Gn);
 // scripts/components/ape-app.js
-var Kn = class extends F {
+var Kn = class extends P {
 	static properties = {
 		data: { type: Object },
 		globalData: { type: Object },
@@ -4567,17 +4715,17 @@ var Kn = class extends F {
 		this.updateHighlight();
 	}
 	updateHighlight() {
-		Cn(this.data?.actors?.length > 1 && this.classList.contains("is-open") ? this._active.actor : null);
+		wn(this.data?.actors?.length > 1 && this.classList.contains("is-open") ? this._active.actor : null);
 	}
 	render() {
-		if (!this.data || !this.globalData) return j;
+		if (!this.data || !this.globalData) return A;
 		let e = this.data.actors ?? [], t = this._active;
-		return k`
+		return O`
             <div class="ape-wrapper" @ape-tab="${(e) => {
 			this._tab = e.detail;
 		}}">
-                ${e.length > 1 ? this._renderSwitcher(e, t) : j}
-                ${t ? jn(t.actor.uuid, k`
+                ${e.length > 1 ? this._renderSwitcher(e, t) : A}
+                ${t ? Mn(t.actor.uuid, O`
                     <ape-actor
                         class="ape-actor"
                         .actorData="${t}"
@@ -4585,7 +4733,7 @@ var Kn = class extends F {
                         .api="${this.api}"
                         .tab="${this._tab}">
                     </ape-actor>
-                `) : k`
+                `) : O`
                     <div class="ape-empty-tray">
                         <i class="fas fa-dice-d20"></i>
                     </div>
@@ -4602,7 +4750,7 @@ var Kn = class extends F {
 	_renderSwitcher(e, t) {
 		let { actor: n, name: r } = t, i = n.system.attributes.hp, a = Math.min(100, Math.max(0, i.value / (i.effectiveMax || i.max || 1) * 100)), o = e.indexOf(t), s = (t, n, r) => {
 			let i = e[(o + t + e.length) % e.length], a = game.i18n.format(`action-pack-enhanced.ui.${r}`, { name: i.name });
-			return k`
+			return O`
                 <button type="button" class="ape-switcher-arrow" title="${a}" aria-label="${a}" @click="${() => {
 				this._activeUuid = i.actor.uuid;
 			}}">
@@ -4610,7 +4758,7 @@ var Kn = class extends F {
                 </button>
             `;
 		};
-		return k`
+		return O`
             <div class="ape-switcher">
                 ${s(-1, "fa-chevron-left", "previous-token")}
                 <div class="ape-switcher-current" title="${r}" aria-live="polite">
@@ -4623,12 +4771,12 @@ var Kn = class extends F {
         `;
 	}
 	_renderBadges() {
-		return k`
+		return O`
             <div class="ape-badges">
                 <ape-version-badge
-                    .installedVersion="${Gt.installedVersion}"
-                    .hasUpdate="${Gt.hasUpdate}"
-                    .latestVersion="${Gt.latestVersion}">
+                    .installedVersion="${H.installedVersion}"
+                    .hasUpdate="${H.hasUpdate}"
+                    .latestVersion="${H.latestVersion}">
                 </ape-version-badge>
                 <ape-premium-badge
                     .authData="${game.settings.get("action-pack-enhanced", "patreon-auth-data")}"
@@ -4640,34 +4788,36 @@ var Kn = class extends F {
 };
 customElements.define("ape-app", Kn);
 // scripts/main.js
-var qn, Y, X, Jn;
-function Yn(e) {
+var qn, X, Jn, Yn;
+function Xn(e) {
 	if (e instanceof CONFIG.Actor.documentClass) return e;
 	if (e instanceof CONFIG.Token.documentClass) return e.object.actor;
 }
-function Xn() {
+function Zn() {
 	let e = canvas.tokens.controlled.map((e) => e.actor), t = document.querySelector("#ape-app");
-	t && (game.combat && e.includes(Y) ? t.classList.add("is-current-combatant") : t.classList.remove("is-current-combatant"));
+	t && (game.combat && e.includes(X) ? t.classList.add("is-current-combatant") : t.classList.remove("is-current-combatant"));
 }
 Hooks.on("ready", async () => {
 	if (!document.querySelector("#ape-app")) {
 		let e = document.createElement("ape-app");
 		e.id = "ape-app", e.classList.add("ape-container"), game.modules.get("foundry-taskbar") && e.classList.add("has-taskbar");
 		let t = document.getElementById("interface");
-		t && document.body.insertBefore(e, t), X = new Bt(), e.api = X;
+		t && document.body.insertBefore(e, t), Jn = new Ht(), e.api = Jn;
 	}
-	qn = game.combat?.turns.find((e) => e.id == game.combat?.current.combatantId)?.actor, Y = qn, Qn() && $("#ape-app").addClass("is-open always-on"), game.user.isGM && H.isAuthenticated() && await H.refresh(), nr(), game.user.isGM && Gt.check().then(() => Q());
+	qn = game.combat?.turns.find((e) => e.id == game.combat?.current.combatantId)?.actor, X = qn, $n() && $("#ape-app").addClass("is-open always-on"), game.user.isGM && B.isAuthenticated() && await B.refresh(), rr(), game.user.isGM && H.check().then(() => {
+		Q(), H.announce();
+	});
 }), Hooks.on("renderChatMessageHTML", (e, t) => {
 	let n = e.getFlag("action-pack-enhanced", "hitDiceFormula");
 	n && t.querySelectorAll(".dice-formula").forEach((e) => {
 		e.textContent.trim() !== "???" && (e.textContent = n);
 	});
 });
-function Zn() {
+function Qn() {
 	let e = game.settings.get("action-pack-enhanced", "tray-display");
 	return e === "selected" || e === "auto";
 }
-function Qn() {
+function $n() {
 	return game.settings.get("action-pack-enhanced", "tray-display") === "always";
 }
 function Z() {
@@ -4675,53 +4825,53 @@ function Z() {
 	return e.length ? [...new Set(e.map((e) => e.actor))] : game.user.character && game.settings.get("action-pack-enhanced", "assume-default-character") ? [game.user.character] : [];
 }
 Hooks.on("controlToken", async () => {
-	nr();
+	rr();
 }), Hooks.on("updateActor", (e) => {
 	Z().includes(e) && Q();
 });
-function $n(e) {
+function er(e) {
 	let t = document.querySelector(`ape-actor[data-actor-uuid="${e.uuid}"]`);
 	t && t.requestUpdate();
 }
-function er(e) {
-	Z().includes(e.parent) && $n(e.parent), e.parent?.documentName === "Item" && tr(e.parent);
+function tr(e) {
+	Z().includes(e.parent) && er(e.parent), e.parent?.documentName === "Item" && nr(e.parent);
 }
 Hooks.on("createActiveEffect", (e) => {
-	er(e);
+	tr(e);
 }), Hooks.on("updateActiveEffect", (e) => {
-	er(e);
+	tr(e);
 }), Hooks.on("deleteActiveEffect", (e) => {
-	er(e);
+	tr(e);
 });
-function tr(e) {
+function nr(e) {
 	Z().includes(e.actor) && Q();
 }
 Hooks.on("updateItem", (e) => {
-	tr(e);
+	nr(e);
 }), Hooks.on("deleteItem", (e) => {
-	tr(e);
+	nr(e);
 }), Hooks.on("createItem", (e) => {
-	tr(e);
+	nr(e);
 }), Hooks.on("updateSetting", (e) => {
 	(e.key === "action-pack-enhanced.patreon-auth-data" || e.key === "action-pack-enhanced.patreon-gm-entitlement") && Q();
 }), Hooks.on("updateCombat", (e) => {
-	Y = e.turns.find((t) => t.id == e.current.combatantId)?.actor, Xn(), qn = Y;
+	X = e.turns.find((t) => t.id == e.current.combatantId)?.actor, Zn(), qn = X;
 }), Hooks.on("createCombatant", (e) => {
 	Z().includes(e.actor) && Q();
 }), Hooks.on("updateCombatant", (e, t) => {
 	Z().includes(e.actor) && Q();
 }), Hooks.on("deleteCombat", (e) => {
-	game.combat || (Y = null, qn = null, Xn());
+	game.combat || (X = null, qn = null, Zn());
 }), Hooks.on("init", () => {
-	Vt({
+	Ut({
 		updateTray: Q,
-		updateTrayState: nr,
+		updateTrayState: rr,
 		resetScroll: () => {
 			document.querySelector("ape-app");
 		}
-	}), tn(), wn(), An(() => X);
+	}), nn(), Tn(), jn(() => Jn);
 }), Hooks.on("getSceneControlButtons", (e) => {
-	if (game.settings.get("action-pack-enhanced", "use-control-button") && !Qn()) {
+	if (game.settings.get("action-pack-enhanced", "use-control-button") && !$n()) {
 		let t = e.tokens.tools;
 		t && (t.apeApp = {
 			name: "apeApp",
@@ -4735,15 +4885,15 @@ Hooks.on("updateItem", (e) => {
 		});
 	}
 });
-function nr() {
+function rr() {
 	let e = $("#ape-app");
-	Zn() && (canvas.tokens.controlled.filter((e) => ["character", "npc"].includes(e.actor?.type)).length ? e.addClass("is-open") : e.removeClass("is-open")), Qn() ? e.addClass("is-open always-on") : e.removeClass("always-on"), Xn(), Q();
+	Qn() && (canvas.tokens.controlled.filter((e) => ["character", "npc"].includes(e.actor?.type)).length ? e.addClass("is-open") : e.removeClass("is-open")), $n() ? e.addClass("is-open always-on") : e.removeClass("always-on"), Zn(), Q();
 }
 async function Q() {
 	let e = document.querySelector("#ape-app");
 	if (!e) return;
-	Jn ||= new oe();
-	let t = Z(), n = Jn.build(t, {});
+	Yn ||= new oe();
+	let t = Z(), n = Yn.build(t, {});
 	function r(e, t) {
 		return e && [t, e].join("-");
 	}
@@ -4753,7 +4903,7 @@ async function Q() {
 		abbreviation: t.abbreviation ?? e
 	}))), d = !1;
 	try {
-		d = H.can(B.featureId);
+		d = B.can(z.featureId);
 	} catch (e) {
 		console.error("action-pack-enhanced | premiumGate.can() failed, defaulting to locked", e);
 	}
@@ -4782,7 +4932,7 @@ Hooks.on("dnd5e.getItemContextOptions", (e, t) => {
 			await e.setFlag("action-pack-enhanced", "hidden", !0), Q();
 		}
 	}));
-}), yn(() => X);
-export { Yn as fudgeToActor };
+}), bn(() => Jn);
+export { Xn as fudgeToActor };
 
 //# sourceMappingURL=ape.mjs.map

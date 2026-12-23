@@ -252,7 +252,10 @@
             "open-sheet": "Open sheet"
         },
         "version": {
-            "update-available": "Update available: v{version}"
+            "update-available": "Update available: v{version}",
+            "update-title": "Update available",
+            "update-hint": "Update the module from Foundry's setup screen.",
+            "whats-new": "See what's new"
         },
         "tab": {
             "actions": "Actions",
@@ -286,6 +289,13 @@
             "armor": "Armor proficiencies",
             "weapons": "Weapon proficiencies",
             "masteries": "Weapon masteries"
+        },
+        "currency": {
+            "title": "Purse",
+            "total-title": "Total value in gold pieces",
+            "consolidate": "Consolidate coins",
+            "consolidate-title": "Trade copper up to silver, and silver and electrum up to gold",
+            "coin-title": "{name}. Click here, then scroll or use the arrow keys to change by 1. Type a number to set it, or +5 or -5 to add or take away."
         },
         "ui": {
             "open-sheet": "Open character sheet",

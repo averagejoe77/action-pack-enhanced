@@ -26,6 +26,7 @@ export class ApeActor extends LitElement {
         _hitDiceCounts: { state: true }, // { [classId]: number of hit dice to roll }
         _filter: { state: true },
         _manage: { state: true },
+        _coinDrafts: { state: true }, // { [`${actorUuid}.${key}`]: number or typed text } not yet saved to the actor
         _closedGroups: { state: true } // Set of group names; they are unique across tabs
     };
 
@@ -380,6 +381,7 @@ export class ApeActor extends LitElement {
     _renderList(actor, sections, tab, canManage) {
         const manage = canManage && !!this._manage;
         if (manage && tab === 'items') sections = { inventory: { groups: this.actorData.carried } };
+        if (manage && tab === 'spells' && this.actorData.allSpells) sections = { spell: this.actorData.allSpells };
         const ids = TAB_SECTIONS[tab].filter(id => sections[id]);
         const category = tab === 'spells' ? 'spell' : 'inventory';
         const filter = this._filter.trim().toLowerCase();
@@ -397,6 +399,7 @@ export class ApeActor extends LitElement {
                     + ${localize(category === 'spell' ? "ui.add-spell" : "ui.add-item")}
                 </button>
             ` : nothing}
+            ${tab === 'items' ? this._renderCurrency(actor) : nothing}
             ${manage && tab === 'items' ? this._renderAttunement(actor) : nothing}
             ${tab === 'spells' ? this._renderSpellInfo(actor, sections.spell?.prepared) : nothing}
             ${ids.map(id => html`
@@ -420,6 +423,132 @@ export class ApeActor extends LitElement {
                     .manage="${manage}">
                 </ape-section>
             `)}
+        `;
+    }
+
+    /* -------------------------------------------- */
+    /*  Purse                                       */
+    /* -------------------------------------------- */
+
+    _setCoinDraft(id, value) {
+        const { [id]: _, ...drafts } = this._coinDrafts ?? {};
+        this._coinDrafts = value === undefined ? drafts : { ...drafts, [id]: value };
+    }
+
+    // Saves after `delay` ms, restarting the wait on each call, so a quick run of wheel steps is one update
+    _saveCoin(actor, key, value, delay = 0) {
+        const id = `${actor.uuid}.${key}`;
+        this._coinTimers ??= {};
+        clearTimeout(this._coinTimers[id]);
+        this._coinTimers[id] = setTimeout(async () => {
+            delete this._coinTimers[id];
+            try {
+                await this.api.updateCurrency(actor, key, value);
+            } finally {
+                // Kept if the value changed again while saving, as that change has its own save coming
+                if (this._coinDrafts?.[id] === value) this._setCoinDraft(id, undefined);
+            }
+        }, delay);
+    }
+
+    // A plain number sets the coin; +n or -n adds to or takes from what is saved
+    _parseCoin(text, saved) {
+        const match = String(text).trim().match(/^([+-]?)(\d+)$/);
+        if (!match) return null;
+        const n = parseInt(match[2], 10);
+        return Math.max(0, match[1] === '+' ? saved + n : match[1] === '-' ? saved - n : n);
+    }
+
+    _renderCurrency(actor) {
+        const currency = actor.system.currency;
+        if (!currency) return nothing;
+        const coins = Object.entries(CONFIG.DND5E.currencies).filter(([key]) => key in currency);
+        if (!coins.length) return nothing;
+        const editable = actor.isOwner;
+        const lang = game.i18n.lang;
+
+        const draftOf = (key) => this._coinDrafts?.[`${actor.uuid}.${key}`];
+        // Includes changes not yet saved, so the total keeps up with the wheel
+        const valueOf = (key) => {
+            const draft = draftOf(key);
+            if (typeof draft === 'number') return draft;
+            return (draft !== undefined ? this._parseCoin(draft, currency[key]) : null) ?? currency[key] ?? 0;
+        };
+
+        const total = coins.reduce((sum, [key, c]) => sum + valueOf(key) / (c.conversion || 1), 0);
+        const gold = CONFIG.DND5E.currencies.gp ? game.i18n.localize(CONFIG.DND5E.currencies.gp.abbreviation) : '';
+        let weight = '';
+        if (game.settings.get("dnd5e", "currencyWeight")) {
+            const metric = game.settings.get("dnd5e", "metricWeightUnits");
+            const perUnit = CONFIG.DND5E.encumbrance?.currencyPerWeight?.[metric ? "metric" : "imperial"] || 50;
+            const unit = CONFIG.DND5E.weightUnits?.[metric ? "kg" : "lb"]?.abbreviation ?? (metric ? "kg" : "lb");
+            const count = coins.reduce((sum, [key]) => sum + valueOf(key), 0);
+            weight = ` · ${(count / perUnit).toLocaleString(lang, { maximumFractionDigits: 1 })} ${game.i18n.localize(unit)}`;
+        }
+
+        const renderCoin = ([key, c]) => {
+            const id = `${actor.uuid}.${key}`;
+            const saved = currency[key] ?? 0;
+            const draft = draftOf(key);
+            const label = game.i18n.localize(c.label);
+            // Only while the box has focus, so scrolling past it never changes the coins
+            const step = (e, dir) => {
+                e.preventDefault();
+                const next = Math.max(0, valueOf(key) + dir);
+                this._setCoinDraft(id, next);
+                this._saveCoin(actor, key, next, 300);
+            };
+            const onWheel = (e) => {
+                if (document.activeElement !== e.currentTarget || !e.deltaY) return;
+                step(e, -Math.sign(e.deltaY));
+            };
+            const onKeydown = (e) => {
+                if (e.key === 'ArrowUp' || e.key === 'ArrowDown') step(e, e.key === 'ArrowUp' ? 1 : -1);
+                else if (e.key === 'Escape' && typeof draft === 'string') {
+                    e.preventDefault();
+                    this._setCoinDraft(id, undefined);
+                }
+            };
+            // Fires on Enter or when the box loses focus
+            const onChange = (e) => {
+                const value = this._parseCoin(e.target.value, saved);
+                if (value === null || value === saved) {
+                    this._setCoinDraft(id, undefined);
+                    e.target.value = String(saved);
+                    return;
+                }
+                this._setCoinDraft(id, value);
+                this._saveCoin(actor, key, value);
+            };
+            return html`
+                <label class="ape-coin ape-coin-${key}" title="${game.i18n.format(`${MODULE_ID}.currency.coin-title`, { name: label })}">
+                    <span class="ape-coin-dot" aria-hidden="true"></span>
+                    <input type="text" inputmode="numeric" autocomplete="off" aria-label="${label}"
+                        .value="${String(draft ?? saved)}"
+                        ?disabled="${!editable}"
+                        @input="${(e) => this._setCoinDraft(id, e.target.value)}"
+                        @change="${onChange}"
+                        @wheel="${onWheel}"
+                        @keydown="${onKeydown}">
+                    <span class="ape-coin-abbr">${game.i18n.localize(c.abbreviation)}</span>
+                </label>
+            `;
+        };
+
+        return html`
+            <section class="ape-currency" aria-label="${localize("currency.title")}">
+                <div class="ape-currency-header">
+                    <span class="ape-currency-title">${localize("currency.title")}</span>
+                    <span class="ape-currency-total" title="${localize("currency.total-title")}">≈ <b>${total.toLocaleString(lang, { maximumFractionDigits: 2 })}</b> ${gold}${weight}</span>
+                    ${editable ? html`
+                        <button type="button" class="ape-button" title="${localize("currency.consolidate-title")}" aria-label="${localize("currency.consolidate")}"
+                                @click="${() => this.api.consolidateCurrency(actor)}">
+                            <i class="fas fa-angles-up"></i>
+                        </button>
+                    ` : nothing}
+                </div>
+                <div class="ape-coins">${coins.map(renderCoin)}</div>
+            </section>
         `;
     }
 

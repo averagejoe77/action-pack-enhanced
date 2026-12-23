@@ -114,6 +114,36 @@ export class ActionPackAPI {
     }
 
     /**
+     * Sets how many coins of one denomination an actor has
+     * @param {Actor} actor
+     * @param {string} key A key of CONFIG.DND5E.currencies, such as "gp"
+     * @param {number} value
+     */
+    async updateCurrency(actor, key, value) {
+        if (!actor || !(key in (actor.system.currency ?? {}))) return;
+        return actor.update({ [`system.currency.${key}`]: Math.max(0, Math.floor(Number(value) || 0)) });
+    }
+
+    /**
+     * Trades small coins up as far as gold: copper into silver, silver and electrum into gold.
+     * Unlike dnd5e's convertCurrency, it never turns gold into platinum.
+     * @param {Actor} actor
+     */
+    async consolidateCurrency(actor) {
+        const currency = { ...(actor?.system.currency ?? {}) };
+        const config = CONFIG.DND5E.currencies;
+        let changed = false;
+        for (const [from, to] of [["cp", "sp"], ["sp", "gp"], ["ep", "gp"]]) {
+            const rate = config[from]?.conversion / config[to]?.conversion;
+            if (!(from in currency) || !(to in currency) || !Number.isInteger(rate) || currency[from] < rate) continue;
+            currency[to] += Math.floor(currency[from] / rate);
+            currency[from] %= rate;
+            changed = true;
+        }
+        if (changed) return actor.update({ "system.currency": currency });
+    }
+
+    /**
      * Performs a Short Rest
      * @param {Actor} actor 
      */

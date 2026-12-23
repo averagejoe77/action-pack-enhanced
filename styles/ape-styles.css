@@ -784,6 +784,103 @@
         b { color: var(--ape-ink); }
     }
 
+    /* ---------- Purse ---------- */
+
+    .ape-currency {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 4px 8px 8px;
+        border: 1px solid var(--ape-line);
+        background: var(--ape-panel);
+
+        .tray-small & { padding-inline: 5px; }
+    }
+
+    .ape-currency-header {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 30px;
+
+        .ape-button { min-height: 28px; padding: 0 7px; }
+    }
+
+    .ape-currency-title {
+        color: var(--ape-accent);
+        font-size: 17px;
+        font-weight: bold;
+    }
+
+    .ape-currency-total {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        color: var(--ape-muted);
+        font-size: 13px;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+
+        b { color: var(--ape-ink); }
+    }
+
+    .ape-coins {
+        display: grid;
+        grid-auto-columns: minmax(0, 1fr);
+        grid-auto-flow: column; /* one equal column per coin, however many the system has */
+        gap: 4px;
+    }
+
+    .ape-coin {
+        --coin: var(--ape-accent);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1px;
+        min-width: 0;
+        padding: 6px 0 5px;
+        border: 1px solid var(--ape-line);
+        background: var(--ape-bg);
+        cursor: text;
+
+        &:focus-within { border-color: var(--coin); }
+
+        input {
+            width: 100%;
+            height: 26px;
+            padding: 0;
+            border: 0;
+            background: var(--ape-sunken);
+            font-size: 16px;
+            font-weight: bold;
+            text-align: center;
+
+            .tray-medium & { font-size: 15px; }
+            .tray-small & { font-size: 14px; }
+
+            &:disabled { opacity: 1; cursor: default; }
+        }
+
+        &.ape-coin-pp { --coin: #c9d6e3; }
+        &.ape-coin-gp { --coin: #d9b54a; }
+        &.ape-coin-ep { --coin: #b7c3a0; }
+        &.ape-coin-sp { --coin: #b9bcc0; }
+        &.ape-coin-cp { --coin: #c07a45; }
+    }
+
+    .ape-coin-dot {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        background: var(--coin);
+        box-shadow: inset 0 -2px 0 rgb(0 0 0 / 25%);
+    }
+
+    .ape-coin-abbr {
+        color: var(--ape-muted);
+        font-size: 12px;
+    }
+
     /* ---------- Lists ---------- */
 
     .ape-section,
@@ -1395,6 +1492,70 @@
                 &:hover { background: #a5473f; }
             }
         }
+    }
+}
+
+/* Chat message telling the GM about a new version */
+.chat-message.message:has(.ape-update-card) {
+    border: 1px solid #4b453c;
+    border-radius: 3px;
+    background: #1a1918;
+    color: #ece7dc;
+
+    /* Paper texture from dnd5e */
+    &::before { display: none; }
+
+    .message-header {
+        color: #b0a797;
+
+        .message-sender, .message-sender .title { color: #ece7dc; }
+        .message-metadata, .message-metadata a, .whisper-to, .subtitle { color: #b0a797; }
+    }
+
+    .message-content { color: #ece7dc; }
+}
+
+.chat-message .ape-update-card {
+    display: grid;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid #4b453c;
+    border-radius: 2px;
+    background: #232120;
+    color: #ece7dc;
+    font: 15px/1.35 "Roboto Condensed", "Arial Narrow", sans-serif;
+
+    h3 {
+        margin: 0;
+        border: 0;
+        color: #ece7dc;
+        font: 700 20px/1.2 "Alegreya SC", serif;
+    }
+
+    p { margin: 0; }
+
+    .ape-update-versions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #b0a797;
+
+        i { font-size: 12px; }
+        strong { color: #e3c06b; font-size: 18px; }
+    }
+
+    .ape-update-link {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 34px;
+        border-radius: 2px;
+        background: #9f9275;
+        color: #1f190e;
+        text-decoration: none;
+
+        &:hover { background: #b5a788; text-shadow: none; }
+        &:focus-visible { outline: 2px solid #ece7dc; outline-offset: -3px; }
     }
 }
 

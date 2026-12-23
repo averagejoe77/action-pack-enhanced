@@ -27,6 +27,7 @@ Enhances the Action Pack module by adding additional features and functionality 
   - For something that can hit several creatures, like Magic Missile or Scorching Ray, a bar appears after you drop it. Click the creatures to target, then click **Use** (or press Enter). Click a creature again to remove it, and press Esc to cancel.
   - Drop an item on an empty part of the map to pick its target from there. Items that place a template are used right away.
 - Right-click an item's icon to choose between everything the item can do, such as the first cast of Witch Bolt or its damage on later turns. APE asks on its own when an attack has a later use like that.
+- Added a chat message that tells GMs when a new version of APE is available, with a link to what changed. It is sent once for each new version.
 - Added a weapon mastery picker. After a long rest, characters with the Weapon Mastery feature choose which weapons to use the mastery of. When the GM runs the rest, the player is asked.
 
 ## Screenshots
@@ -93,7 +94,7 @@ APE's own compendium browser, opened with **Add spell**.
 - **Add spell** and **Add item** appear at the top of the Spells and Items tabs while managing. They open APE's own compendium browser, where spells start filtered to your class and level, school, casting time, rarity, source and more are one click away. Click an entry to read it, and **Add** to put it on your character sheet. APE shows it instantly, and the browser stays open so you can add more. Something found in several books is listed once; open it to choose which book's version you want. For magic that goes on an ordinary item, like a Weapon of Warning, click **Choose item** and pick one of your weapons or a new one to turn into it. Whatever you add can be equipped and attuned to right there. Adding weapons will place them in the weapon section and not the inventory section.
 - The compendium browser also works with older compendiums that have not been migrated to the current dnd5e data format. Some details of those items, like their damage, may be missing from the list until the compendium is migrated.
 - While managing, the Items tab lists everything you carry, including things that are normally left out because they have no uses, like Gauntlets of Ogre Power. Click **Equip** or **Attune** on an item to turn it on, and again to turn it off. Weapons have the same buttons on the Actions tab.
-- Spells can now be prepared and unprepared right from APE. Click **Prepare** to prepare a spell. Prepared spells are highlighted in green.
+- Spells can now be prepared and unprepared right from APE. While managing, the Spells tab lists every spell you have, prepared or not. Click **Prepare** to prepare a spell. Prepared spells are highlighted in green.
 - Every item can now be removed from your character sheet right inside of APE. Note: It does say it cannot be undone, but you can just add it back if you remove it accidentally through the compendium browser.
 - inventory items, and weapons, have an inventory count that you can click on to increment and decrement in the absence of any automation modules. Automation modules will do it for you.
 
